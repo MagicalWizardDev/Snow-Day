@@ -264,9 +264,9 @@
   function drawMailTruck(ctx, x, gy, C, o) {
     o = o || {};
     C = C || COMPANIES[0];
-    const dir = o.dir || 1;
+    const dir = o.dir || 1, sc = o.scale || 1;
     ctx.save();
-    ctx.translate(x, gy); ctx.scale(dir, 1);
+    ctx.translate(x, gy); ctx.scale(dir * sc, sc);
     // shadow
     ctx.fillStyle = 'rgba(20,30,50,0.22)'; ctx.beginPath(); ctx.ellipse(0, -1, 64, 4, 0, 0, TAU); ctx.fill();
     // chassis
@@ -338,7 +338,8 @@
     ctx.fillStyle = '#1d1e22'; ctx.beginPath(); ctx.arc(-38, -15, 14, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.arc(46, -15, 14, Math.PI, 0); ctx.fill();
     wheel(ctx, -38, -11, 11, ang); wheel(ctx, 46, -11, 11, ang);
     ctx.restore();
-    return { x: x - 64, y: gy - 80, w: 134, h: 80 };
+    const sc2 = o.scale || 1;
+    return { x: x - 64 * sc2, y: gy - 80 * sc2, w: 134 * sc2, h: 80 * sc2 };
   }
 
   // ---------- airplane ----------

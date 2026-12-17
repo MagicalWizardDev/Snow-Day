@@ -155,6 +155,8 @@
       plow: { f0: 38, tone: 720, knock: 240, clatter: 1150, hiss: 0.05, turbo: 0.01, scrape: true, push: 0.5, level: 0.5 },
       salt: { f0: 34, tone: 640, knock: 210, clatter: 980, hiss: 0.045, turbo: 0.007, spinner: true, level: 0.46 },
       blower: { f0: 27, tone: 1500, knock: 520, clatter: 1900, hiss: 0.07, gas: true, impeller: true, push: 0.35, level: 0.42 },
+      truck: { f0: 31, tone: 1050, knock: 300, clatter: 1350, hiss: 0.045, gas: true, level: 0.34 },     // the mail van: a light petrol engine
+      plane: { plane: true, level: 0.3 },                                                               // the mail plane: twin propellers
       mini: { f0: 46, tone: 1800, knock: 640, clatter: 2300, hiss: 0.06, gas: true, level: 0.22 },
       kid: { steps: true, level: 0.5 },
     };
@@ -164,6 +166,19 @@
       chain(out, pan, buses.engines);
       const v = { type, E, out, pan, oscs: [], stepT: 0, wander: 0 };
       if (E.steps) return v;
+      if (E.plane) {
+        // two propellers a few hertz apart beat against each other (the classic twin-prop "wah"), with rushing air
+        const props = [86, 89.5].map((f) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f + rnd(-1, 1); return o; });
+        const pf = filt('lowpass', 780, 0.9), body = filt('peaking', 260, 1.2, 5), pg = gain(0.32);
+        for (const o of props) o.connect(pf);
+        chain(pf, body, pg, out);
+        const engine = ac.createOscillator(); engine.type = 'triangle'; engine.frequency.value = 43;   // the engines under the props
+        const eg = gain(0.18); chain(engine, filt('lowpass', 300, 0.7), eg, out);
+        const air = filt('bandpass', 520, 0.6), ag = gain(0.22); chain(src('pink'), air, ag, out);
+        v.oscs.push(...props, engine);
+        for (const o of v.oscs) o.start();
+        return v;
+      }
       // the firing pulses: a saw at the firing rate, driven into soft saturation and rolled off
       const osc = ac.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = E.f0;
       const shaper = ac.createWaveShaper(); shaper.curve = satCurve(E.gas ? 4 : 2.4);
@@ -433,7 +448,34 @@
       notes.forEach((f, i) => ring(x, [f, f * 2.76, f * 5.4], 0.9 - i * 0.08, 0.05, i * 0.07));
       ring(x, [6272, 8372], 0.5, 0.02, 0.38);
     }
-    return { twinkle, setPrefs, setWind, vehicles, footstep, thump, snowmanFall, iceSnap, iceShatter, chuff, trainRoll, whistle, context: () => ac, _ensure: ensure, _gust: gustTick };
+    // the mail van's horn: a friendly double beep
+    function honk(x) {
+      if (!on('engines')) return;
+      const p = panner(toPan(x)); p.connect(buses.engines);
+      [[0, 0.11], [0.17, 0.16]].forEach(([start, len]) => {
+        const t = now() + 0.02 + start;
+        for (const f of [415, 523]) {
+          const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = f;
+          const lp = filt('lowpass', 1800, 0.8), g = gain(0);
+          g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07, t + 0.012); g.gain.setValueAtTime(0.07, t + len); g.gain.exponentialRampToValueAtTime(0.0008, t + len + 0.06);
+          chain(o, lp, g, p); o.start(t); o.stop(t + len + 0.08);
+        }
+      });
+    }
+    // brakes as the van stops at the mailbox: a soft squeal and a puff of air
+    function brakes(x) {
+      if (!on('engines')) return;
+      const t = now() + 0.01, p = panner(toPan(x)); p.connect(buses.engines);
+      const o = ac.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(1850, t); o.frequency.linearRampToValueAtTime(1650, t + 0.45);
+      const g = gain(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.025, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0006, t + 0.5);
+      chain(o, g, p); o.start(t); o.stop(t + 0.55);
+      const n = ac.createBufferSource(); n.buffer = noise.white;
+      const nf = filt('highpass', 1500, 0.6), ng = gain(0);
+      ng.gain.setValueAtTime(0, t + 0.35); ng.gain.linearRampToValueAtTime(0.06, t + 0.4); ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.75);
+      chain(n, nf, ng, p); n.start(t + 0.35, Math.random() * 2); n.stop(t + 0.8);
+    }
+    return { twinkle, setPrefs, setWind, vehicles, footstep, thump, snowmanFall, iceSnap, iceShatter, chuff, trainRoll, whistle, honk, brakes, context: () => ac, _ensure: ensure, _gust: gustTick };
   }
 
   const api = { create };

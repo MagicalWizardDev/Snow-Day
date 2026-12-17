@@ -1184,6 +1184,8 @@
     return out;
   }
   const mailboxX = () => (signRect ? signRect.x + signRect.w + 58 : 252);
+  let mpShowId = 0;
+  const TRUCK_SCALE = 1.25, PLANE_SCALE = 1.25;   // mail truck and plane, a bit bigger than the original models
   const TRUCK_SPEED = 170, LOBBY_SHOWN = 5;
   // plows wait for the mail truck; the mail truck waits for the train (and for any plow already out)
   const mpTruckBusy = () => !!(mp.show && mp.show.truck) || mp.queue.some((j) => j.type !== 'home');
@@ -1194,7 +1196,7 @@
     const needsRoad = j.type === 'send' || j.type === 'deliver';
     if (needsRoad && (groundVeh || train || pendingTrain || parade)) return;      // wait for the road to clear
     mp.queue.shift();
-    mp.show = { ...j, step: 0, t: 0, truck: null, plane: null, trail: [] };
+    mp.show = { ...j, id: ++mpShowId, step: 0, t: 0, truck: null, plane: null, trail: [] };
     if (j.type === 'send') mpStep('truckIn');
     else if (j.type === 'home') mpStep('planeIn');
     else if (j.type === 'deliver') mpStep('planeIn');
@@ -1203,11 +1205,11 @@
     const sh = mp.show;
     sh.step = name; sh.t = 0;
     const mb = mailboxX();
-    if (name === 'truckIn') sh.truck = { x: -110, dir: 1, target: mb - 40, door: 0, parcel: true, dist: 0, C: company(sh.company) };
-    if (name === 'truckBack') { sh.truck.dir = sh.type === 'send' ? 1 : 1; sh.truck.target = W + 160; }
-    if (name === 'planeOut') sh.plane = { x0: W + 160, x1: -200, y0: H * 0.42, y1: H * 0.16, s0: 0.62, s1: 0.55, dir: -1, pitch: 0.1, dur: 7.5, gear: 0, C: company(sh.planeCompany || sh.company) };
-    if (name === 'planeIn') sh.plane = { x0: -200, x1: W + 160, y0: H * 0.16, y1: H * 0.44, s0: 0.55, s1: 0.62, dir: 1, pitch: -0.07, dur: 7.5, gear: 1, landing: true, C: company(sh.planeCompany || sh.company) };
-    if (name === 'truckDeliver') sh.truck = { x: W + 110, dir: -1, target: mb + 36, door: 0, parcel: true, dist: 0, C: company(sh.mine) };
+    if (name === 'truckIn') sh.truck = { x: -110 * TRUCK_SCALE, dir: 1, target: mb - 40 * TRUCK_SCALE, door: 0, parcel: true, dist: 0, C: company(sh.company) };
+    if (name === 'truckBack') { sh.truck.dir = 1; sh.truck.target = W + 160 * TRUCK_SCALE; if (SS && SS.honk) SS.honk(clamp(sh.truck.x / W, 0, 1)); }
+    if (name === 'planeOut') sh.plane = { x0: W + 200, x1: -260, y0: H * 0.42, y1: H * 0.16, s0: 0.62 * PLANE_SCALE, s1: 0.55 * PLANE_SCALE, dir: -1, pitch: 0.1, dur: 7.5, gear: 0, C: company(sh.planeCompany || sh.company) };
+    if (name === 'planeIn') sh.plane = { x0: -260, x1: W + 200, y0: H * 0.16, y1: H * 0.44, s0: 0.55 * PLANE_SCALE, s1: 0.62 * PLANE_SCALE, dir: 1, pitch: -0.07, dur: 7.5, gear: 1, landing: true, C: company(sh.planeCompany || sh.company) };
+    if (name === 'truckDeliver') sh.truck = { x: W + 110 * TRUCK_SCALE, dir: -1, target: mb + 36 * TRUCK_SCALE, door: 0, parcel: true, dist: 0, C: company(sh.planeCompany || sh.mine) };   // the sender's own truck, matching their plane
   }
   function updateMp(dt) {
     if (!mpOn()) { mp.show = null; return; }
@@ -1224,6 +1226,7 @@
         const mv = Math.sign(d) * Math.min(Math.abs(d), sp * dt);
         tr.x += mv; tr.dist += Math.abs(mv);
         if (Math.abs(d) < 1.5) {
+          if ((sh.step === 'truckIn' || sh.step === 'truckDeliver') && SS && SS.brakes) SS.brakes(clamp(tr.x / W, 0, 1));
           if (sh.step === 'truckIn') mpStep('pickup');
           else if (sh.step === 'truckDeliver') mpStep('dropoff');
           else if (sh.step === 'truckOut') { sh.truck = null; mpStep(sh.type === 'send' ? 'planeOut' : 'done'); }
@@ -1232,8 +1235,8 @@
       }
       if (sh.step === 'pickup') {
         tr.door = clamp(sh.t / 0.5, 0, 1) * (sh.t < 1.6 ? 1 : clamp(1 - (sh.t - 1.6) / 0.4, 0, 1));
-        if (sh.t > 0.8 && !sh.took) { sh.took = true; mp.out = Math.max(0, mp.out - 1); tr.parcel = true; }
-        if (sh.t > 2.1) { tr.door = 0; tr.target = W + 160; mpStep('truckOut'); }
+        if (sh.t > 0.8 && !sh.took) { sh.took = true; mp.out = Math.max(0, mp.out - 1); tr.parcel = true; if (SS && SS.thump) SS.thump(clamp(mailboxX() / W, 0, 1), 0.3); }
+        if (sh.t > 2.1) { tr.door = 0; tr.target = W + 160 * TRUCK_SCALE; mpStep('truckOut'); if (SS && SS.honk) SS.honk(clamp(tr.x / W, 0, 1)); }
       }
       if (sh.step === 'dropoff') {
         tr.door = clamp(sh.t / 0.5, 0, 1) * (sh.t < 1.7 ? 1 : clamp(1 - (sh.t - 1.7) / 0.4, 0, 1));
@@ -1320,7 +1323,7 @@
     if (!mpOn()) return;
     const M = MPC(), sh = mp.show;
     // the truck drives on the ground
-    if (sh && sh.truck) { const tr = sh.truck; M.drawMailTruck(ctx, tr.x, H - Math.min(10, groundAt(clamp(tr.x, 0, W - 1)) * 0.5), tr.C, { dir: tr.dir, dist: tr.dist, door: tr.door, parcel: tr.parcel, t }); }
+    if (sh && sh.truck) { const tr = sh.truck; M.drawMailTruck(ctx, tr.x, H - Math.min(10, groundAt(clamp(tr.x, 0, W - 1)) * 0.5), tr.C, { dir: tr.dir, dist: tr.dist, door: tr.door, parcel: tr.parcel, t, scale: TRUCK_SCALE }); }
     // the plane flies over everything on the ground
     if (sh && sh.plane && sh.plane.x != null) { const pl = sh.plane; M.drawTrail(ctx, sh.trail, pl.s); M.drawPlane(ctx, pl.x, pl.y, pl.s, pl.C, { t, dir: pl.dir, pitch: pl.pitch, gear: pl.gear, landingLight: pl.landing }); }
     // chat bubbles over lobby avatars (stepped up when two would touch)
@@ -1485,6 +1488,10 @@
     if (groundVeh) { const v = groundVeh; if (!v.sid) v.sid = ++sid; list.push({ id: 'g' + v.sid, type: v.type, x: v.x / W, speed: v.speed, dir: v.dir, load: clamp(v.pushed / 25, 0, 1), screenW: W }); }
     if (ledgeVeh) { const p = ledgeVeh; if (!p.sid) p.sid = ++sid; list.push({ id: 'l' + p.sid, type: p.type === 'kid' ? 'kid' : 'mini', x: p.x / W, speed: p.speed || 60, dir: p.dir, load: 0, screenW: W }); }
     if (parade) parade.list.forEach((v, i) => { const x = (parade.lead - v.off) / W; if (x > -0.4 && x < 1.4) list.push({ id: 'p' + i, type: v.type, x, speed: parade.speed, dir: 1, load: 0, screenW: W }); });
+    // mail: the truck's engine, and the plane's propellers
+    const msh = mp.show;
+    if (msh && msh.truck) { const tr = msh.truck; list.push({ id: 'mt' + msh.id, type: 'truck', x: tr.x / W, speed: TRUCK_SPEED, dir: tr.dir, load: 0, screenW: W }); }
+    if (msh && msh.plane && msh.plane.x != null) { const pl = msh.plane; list.push({ id: 'mpl' + msh.id, type: 'plane', x: pl.x / W, speed: Math.abs(pl.x1 - pl.x0) / pl.dur, dir: pl.dir, load: pl.gear ? 0.3 : 0, screenW: W }); }
     SS.vehicles(list);
   }
 

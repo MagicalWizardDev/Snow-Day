@@ -74,8 +74,8 @@ header .btn{min-height:40px;padding:8px 16px}
       <h1>A snow day for your desktop</h1>
       <p class="lead">Snow falls over your windows while you work, piles up on their edges and gets plowed away. Typing earns Candy Cane Crowbars to open presents, and it all stays out of your way.</p>
       <div class="ctas">
-        <a class="btn red dl" data-os="mac" href="downloads/Snow-Day-3.0-Mac.zip">Download for Mac</a>
-        <a class="btn ghost dl" data-os="win" href="downloads/Snow-Day-3.0-Windows.zip">Download for Windows</a>
+        <a class="btn red dl" data-os="mac" href="https://github.com/MagicalWizardDev/Snow-Day/releases/latest/download/Snow-Day-3.0-Mac.zip">Download for Mac</a>
+        <a class="btn ghost dl" data-os="win" href="https://github.com/MagicalWizardDev/Snow-Day/releases/latest/download/Snow-Day-3.0-Windows.zip">Download for Windows</a>
       </div>
       <p class="meta"><b>Free</b> · Version 3.0 · Mac with Apple Silicon and Windows 10 / 11</p>
       <p class="meta dlnote" hidden>Download links are being set up. Check back soon.</p>
@@ -226,7 +226,7 @@ header .btn{min-height:40px;padding:8px 16px}
           <li>Open Terminal, type <code>bash</code> and a space, drag <b>Install Snow Day.command</b> into the window and press Return.</li>
           <li>To let typing earn crowbars, switch on Snow Day in System Settings › Privacy &amp; Security › Input Monitoring. Only the number of presses is counted.</li>
         </ol>
-        <a class="btn red dl" data-os="mac" href="downloads/Snow-Day-3.0-Mac.zip">Download for Mac</a>
+        <a class="btn red dl" data-os="mac" href="https://github.com/MagicalWizardDev/Snow-Day/releases/latest/download/Snow-Day-3.0-Mac.zip">Download for Mac</a>
       </div>
       <div class="card">
         <h3>Windows</h3>
@@ -236,10 +236,11 @@ header .btn{min-height:40px;padding:8px 16px}
           <li>Double-click <b>Snow Day.exe</b>.</li>
           <li>If Windows says “Windows protected your PC”, click More info, then Run anyway.</li>
         </ol>
-        <a class="btn red dl" data-os="win" href="downloads/Snow-Day-3.0-Windows.zip">Download for Windows</a>
+        <a class="btn red dl" data-os="win" href="https://github.com/MagicalWizardDev/Snow-Day/releases/latest/download/Snow-Day-3.0-Windows.zip">Download for Windows</a>
       </div>
     </div>
     <p class="note dlnote" hidden>Download links are being set up. Check back soon.</p>
+    <p class="note">All versions and release notes are on the <a href="https://github.com/MagicalWizardDev/Snow-Day/releases">GitHub releases page</a>.</p>
     <p class="note">Playing with friends needs a small free server that one person sets up once on Cloudflare. The steps are in <code>DEPLOY.md</code> in the source download.</p>
   </div>
 </section>
@@ -344,8 +345,9 @@ document.getElementById('faqs').innerHTML = faqs.map(([q, a]) => `<details><summ
 
 // downloads: the buttons point at downloads/ next to this page; if the files aren't there yet, say so
 const dls = [...document.querySelectorAll('a.dl')];
-const check = (url) => fetch(url, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
-Promise.all([check('downloads/Snow-Day-3.0-Mac.zip'), check('downloads/Snow-Day-3.0-Windows.zip')]).then(([mac, win]) => {
+// a button pointing at a file next to this page is checked first; links to the GitHub release are used as they are
+const check = (a) => /^https?:/.test(a.getAttribute('href') || '') ? Promise.resolve(true) : fetch(a.getAttribute('href'), { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+Promise.all([check(dls.find((a) => a.dataset.os === 'mac')), check(dls.find((a) => a.dataset.os === 'win'))]).then(([mac, win]) => {
   const ok = { mac, win };
   let missing = false;
   for (const a of dls) if (!ok[a.dataset.os]) { missing = true; a.setAttribute('aria-disabled', 'true'); a.removeAttribute('href'); a.title = 'Coming soon'; }

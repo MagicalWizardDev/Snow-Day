@@ -47,18 +47,23 @@
   }
   function renderSetup(N) {
     const st = S().settings;
-    if (document.activeElement !== $('#frName')) $('#frName').value = st.playerName || '';
-    if (document.activeElement !== $('#frServer')) $('#frServer').value = st.server || '';
+    // fill a box from the saved settings only until the person starts typing in it, or when the saved value changes
+    for (const [id, saved] of [['#frName', st.playerName || ''], ['#frServer', st.server || '']]) {
+      const el = $(id);
+      if (el.dataset.saved !== saved) { el.dataset.saved = saved; if (!el.dataset.edited) el.value = saved; }
+    }
     const note = N && N.enabled && N.status === 'connecting' ? 'Connecting…' : N && N.enabled && (N.status === 'offline' || N.status === 'error') ? (N.error || "Can't reach the server") + '. Trying again…' : '';
     $('#frSetupNote').textContent = note;
     $('#frGoOnline').textContent = N && N.enabled ? 'Save' : 'Go online';
     drawSetupArt();
   }
+  for (const id of ['#frName', '#frServer']) $(id).addEventListener('input', (e) => { e.target.dataset.edited = '1'; });
   $('#frGoOnline').addEventListener('click', async () => {
     const name = $('#frName').value.trim(), server = $('#frServer').value.trim();
     if (name.length < 2) return H.toast('Pick a name first (2 to 16 letters).');
     if (!server) return H.toast('Paste the server address from the setup guide.');
     await H.api.invoke('hub:settings', { playerName: name, server, online: true });
+    for (const id of ['#frName', '#frServer']) delete $(id).dataset.edited;   // saved: the boxes follow the settings again
     H.toast('Going online…');
   });
 

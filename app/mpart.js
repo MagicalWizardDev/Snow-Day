@@ -260,7 +260,7 @@
   }
 
   // ---------- mail truck ----------
-  // x = centre, gy = ground. o: { dir: 1 right / -1 left, dist (for wheel spin), door 0..1, parcel: bool, t, lights }
+  // x = centre, gy = ground. o: { dir: 1 right / -1 left, dist (for wheel spin), door 0..1, parcel: bool, letter: bool (an envelope, not a box), t, lights }
   function drawMailTruck(ctx, x, gy, C, o) {
     o = o || {};
     C = C || COMPANIES[0];
@@ -312,7 +312,13 @@
     ctx.fillStyle = shade(C.body, -0.08); rr(ctx, 24, -46, 14, 26, 1.5); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.7; ctx.stroke();
     ctx.fillStyle = '#c9ced6'; ctx.fillRect(34.5, -34, 2, 4);
     ctx.restore();
-    if (door > 0.6 && o.parcel) {
+    if (door > 0.6 && o.parcel && o.letter) {     // a letter: cream envelope with a red wax seal
+      ctx.save(); ctx.translate(31, -31);
+      ctx.fillStyle = '#fbf3df'; rr(ctx, -6, -4, 12, 8, 1); ctx.fill(); ctx.strokeStyle = 'rgba(120,90,50,0.6)'; ctx.lineWidth = 0.6; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(0, 1); ctx.lineTo(6, -4); ctx.stroke();
+      ctx.fillStyle = '#c8202f'; ctx.beginPath(); ctx.arc(0, 0.6, 1.7, 0, TAU); ctx.fill();
+      ctx.restore();
+    } else if (door > 0.6 && o.parcel) {
       ctx.save(); ctx.translate(31, -30);
       ctx.fillStyle = '#d4202f'; rr(ctx, -5, -6, 10, 8, 1.2); ctx.fill();
       ctx.fillStyle = '#ffd23f'; ctx.fillRect(-1, -6, 2, 8); ctx.fillRect(-5, -3, 10, 1.6);

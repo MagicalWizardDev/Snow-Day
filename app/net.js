@@ -120,7 +120,7 @@ function createNet(opts) {
       case 'chat': S.chat.push({ from: m.from, name: m.name, avatar: m.avatar, text: m.text, at: m.at }); if (S.chat.length > 120) S.chat.shift(); changed('chat'); emit('chat', m); break;
       case 'poke': emit('poke', m); break;
       case 'news': emit('news', m); break;
-      case 'mail-in': if (!S.mailbox.has(m.mail.id)) { S.mailbox.set(m.mail.id, m.mail); changed('mail'); emit('mail-in', m.mail, !!m.late); } break;
+      case 'mail-in': if (!S.mailbox.has(m.mail.id)) { S.mailbox.set(m.mail.id, m.mail); emit('mail-in', m.mail, !!m.late); changed('mail'); } break;   // mail-in first: main holds it back until the truck drops it off
       case 'mail-landed': { const o = S.outbox.get(m.id) || {}; S.outbox.delete(m.id); emit('mail-landed', { ...o, id: m.id, status: m.status || 'delivered', toName: m.toName || (o.to && o.to.name) || 'your friend', toAvatar: m.toAvatar || (o.to && o.to.avatar) || 'snowman' }); break; }
       case 'trade': S.trade = m.trade.status === 'open' ? m.trade : (S.trade && S.trade.id === m.trade.id ? { ...m.trade } : S.trade); changed('trade'); emit('trade', m.trade); break;
       case 'trade-done': applyTrade(m); break;

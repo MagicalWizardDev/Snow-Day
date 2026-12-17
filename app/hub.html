@@ -73,6 +73,10 @@
         <button class="btn" id="actPause"></button>
       </div>
       <div class="notice" id="keyNotice" hidden></div>
+      <div class="letters" id="lettersBox" hidden>
+        <div class="sec-head"><h3>&#9993;&#65039; Letters in your mailbox</h3><span class="muted small">Your mail truck brings update notes and news</span></div>
+        <div class="letters-list" id="lettersList"></div>
+      </div>
       <div class="missed">
         <div class="sec-head"><h3>What did I miss?</h3><button class="btn small-btn" id="missedMore">Show all</button></div>
         <div class="missed-list" id="missedList"></div>
@@ -268,6 +272,14 @@
           <div class="row-actions left"><button class="btn small" id="testSound">Play a test sound</button></div>
         </div>
         <div class="group">
+          <div class="group-title">Help</div>
+          <div class="row col">
+            <div>Found a bug?</div>
+            <div class="muted small">Tell us what went wrong and we'll fix it. Your Snow Day version and computer are filled in for you.</div>
+            <div class="row-actions left"><button class="btn small" id="reportBug">&#128027; Report a bug</button></div>
+          </div>
+        </div>
+        <div class="group">
           <div class="group-title">App</div>
           <label class="row">Hide all snow <input type="checkbox" class="switch" id="setHidden"></label>
           <label class="row">Start Snow Day when I log in <input type="checkbox" class="switch" id="setLogin"></label>
@@ -387,6 +399,29 @@
   </div>
 </div>
 
+<!-- a letter from your mail truck -->
+<div class="modal" id="letterModal" hidden>
+  <div class="letter-paper">
+    <div class="letter-stamp" aria-hidden="true">&#10052;&#65039;</div>
+    <div class="letter-from" id="letterFrom"></div>
+    <h2 id="letterTitle"></h2>
+    <div class="letter-body" id="letterBody"></div>
+    <div class="letter-actions"><span class="letter-count" id="letterCount"></span><button class="btn" id="letterNext" hidden>Next letter</button><button class="btn primary" id="letterClose">Close</button></div>
+  </div>
+</div>
+
+<!-- report a bug -->
+<div class="modal" id="bugModal" hidden>
+  <div class="modal-card">
+    <h2>&#128027; Report a bug</h2>
+    <p class="muted small">This opens a bug report on GitHub with your Snow Day version and computer filled in (you'll need a free GitHub account). Nothing is sent until you press Submit there. No GitHub account? Use "Copy instead" and send it to whoever shared Snow Day with you.</p>
+    <input type="text" id="bugTitle" maxlength="120" placeholder="Short summary, like: the plow got stuck on my window">
+    <textarea id="bugText" rows="6" maxlength="2500" placeholder="What happened? What did you expect? Steps to make it happen again help a lot."></textarea>
+    <label class="row"><span>Include diagnostics<small class="muted block">What's working and what isn't, plus the last lines of Snow Day's log. Never anything you type.</small></span><input type="checkbox" class="switch" id="bugDiag" checked></label>
+    <div class="row-actions"><button class="btn" id="bugCancel">Cancel</button><button class="btn" id="bugCopy">Copy instead</button><button class="btn primary" id="bugSend">Open bug report</button></div>
+  </div>
+</div>
+
 <!-- send mail -->
 <div class="modal" id="mailModal" hidden>
   <div class="modal-card wide">
@@ -458,6 +493,7 @@
 <script src="radioart.js"></script>
 <script src="extras.js"></script>
 <script src="pass.js"></script>
+<script src="letters.js"></script>
 <script src="sounds.js"></script>
 <script src="hub.js"></script>
 <script src="friends.js"></script>

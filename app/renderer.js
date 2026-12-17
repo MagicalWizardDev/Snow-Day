@@ -509,6 +509,7 @@
       sl.dropped = true;
       const slot = slotFor(sl.golden);
       drops.push({ x0: signRect.x + 8 + slot * 29, x: 0, y: sl.y + 10, t: 0, golden: sl.golden, counts: sl.counts, slot });
+      bridge.send('present-released', { golden: sl.golden });     // it counts from the moment it starts falling
     }
     if (sl.x > W + 300) sleigh = null;
   }
@@ -1155,8 +1156,11 @@
   // mailbox by the sign, the mail truck + plane round trip, lobby avatars with chat bubbles,
   // friend news, waves and snowballs, and the "friends online" tag on the sign.
   const MPC = () => window.SnowMP;
-  const mp = { state: null, mail: 0, out: 0, queue: [], show: null, bubbles: new Map(), waves: new Map(), toasts: [], balls: [], splats: [], rects: { mailbox: null, online: null, avatars: [] }, mbDoor: 0, mbGlow: 0, flag: 0 };
+  const mp = { state: null, mail: 0, letters: 0, out: 0, queue: [], show: null, bubbles: new Map(), waves: new Map(), toasts: [], balls: [], splats: [], rects: { mailbox: null, online: null, avatars: [] }, mbDoor: 0, mbGlow: 0, flag: 0 };
   const mpOn = () => !!(mp.state && mp.state.status && mp.state.status !== 'off' && MPC() && primary);
+  // the mailbox also stands by the sign without Friends while a letter is on its way or waiting to be read
+  const mbOn = () => mpOn() || !!(MPC() && primary && (mp.letters > 0 || (mp.show && mp.show.type === 'letter') || mp.queue.some((j) => j.type === 'letter')));
+  const hasMail = () => mp.mail > 0 || mp.letters > 0;
   const company = (id) => (MPC().COMPANY[id] || MPC().COMPANIES[0]);
   // Draws `paint` (into the area x, y, w, h) with the sign's hover look: a soft gold glow and a 2px gold rim
   // that follow the drawing's exact outline. Returns whatever `paint` returns.
@@ -1193,13 +1197,14 @@
   function mpStartNext() {
     if (mp.show || !mp.queue.length) return;
     const j = mp.queue[0];
-    const needsRoad = j.type === 'send' || j.type === 'deliver';
+    const needsRoad = j.type === 'send' || j.type === 'deliver' || j.type === 'letter';
     if (needsRoad && (groundVeh || train || pendingTrain || parade)) return;      // wait for the road to clear
     mp.queue.shift();
     mp.show = { ...j, id: ++mpShowId, step: 0, t: 0, truck: null, plane: null, trail: [] };
     if (j.type === 'send') mpStep('truckIn');
     else if (j.type === 'home') mpStep('planeIn');
     else if (j.type === 'deliver') mpStep('planeIn');
+    else if (j.type === 'letter') mpStep('truckDeliver');      // just your own van: no plane
   }
   function mpStep(name) {
     const sh = mp.show;
@@ -1212,11 +1217,15 @@
     if (name === 'truckDeliver') sh.truck = { x: W + 110 * TRUCK_SCALE, dir: -1, target: mb + 36 * TRUCK_SCALE, door: 0, parcel: true, dist: 0, C: company(sh.planeCompany || sh.mine) };   // the sender's own truck, matching their plane
   }
   function updateMp(dt) {
-    if (!mpOn()) { mp.show = null; return; }
+    if (!mbOn()) { mp.show = null; return; }
+    if (!mpOn()) {      // Friends is off: only letters run
+      if (mp.show && mp.show.type !== 'letter') mp.show = null;
+      if (mp.queue.some((j) => j.type !== 'letter')) mp.queue = mp.queue.filter((j) => j.type === 'letter');
+    }
     mpStartNext();
     const sh = mp.show;
     mp.flag += ((mp.out > 0 ? 1 : 0) - mp.flag) * Math.min(1, dt * 4);
-    mp.mbGlow += ((mp.mail > 0 ? 1 : 0) - mp.mbGlow) * Math.min(1, dt * 3);
+    mp.mbGlow += ((hasMail() ? 1 : 0) - mp.mbGlow) * Math.min(1, dt * 3);
     mp.mbDoor = Math.max(0, mp.mbDoor - dt * 0.6);
     if (sh) {
       sh.t += dt;
@@ -1230,7 +1239,7 @@
           if (sh.step === 'truckIn') mpStep('pickup');
           else if (sh.step === 'truckDeliver') mpStep('dropoff');
           else if (sh.step === 'truckOut') { sh.truck = null; mpStep(sh.type === 'send' ? 'planeOut' : 'done'); }
-          else if (sh.step === 'truckBack') { sh.truck = null; mpStep('planeOut'); }
+          else if (sh.step === 'truckBack') { sh.truck = null; mpStep(sh.type === 'letter' ? 'done' : 'planeOut'); }
         }
       }
       if (sh.step === 'pickup') {
@@ -1240,8 +1249,13 @@
       }
       if (sh.step === 'dropoff') {
         tr.door = clamp(sh.t / 0.5, 0, 1) * (sh.t < 1.7 ? 1 : clamp(1 - (sh.t - 1.7) / 0.4, 0, 1));
-        if (sh.t > 0.9 && !sh.gave) { sh.gave = true; tr.parcel = false; mp.mbDoor = 1.4; sh.dropped = true; mp.mail = Math.max(mp.mail, 1); showTip('mailbox'); if (SS && SS.thump) SS.thump(clamp(mailboxX() / W, 0, 1), 0.3); }
-        if (sh.t > 2.2) { tr.door = 0; tr.dir = 1; mpStep('truckBack'); }   // turns round and heads back to the plane
+        if (sh.t > 0.9 && !sh.gave) {
+          sh.gave = true; tr.parcel = false; mp.mbDoor = 1.4; sh.dropped = true; showTip('mailbox');
+          if (sh.type === 'letter') { mp.letters += 1; bridge.send('letter-dropped', sh.letterId); }
+          else { mp.mail = Math.max(mp.mail, 1); if (sh.mailId) bridge.send('mp-dropped', sh.mailId); }   // now it shows in Snow Day too
+          if (SS && SS.thump) SS.thump(clamp(mailboxX() / W, 0, 1), 0.3);
+        }
+        if (sh.t > 2.2) { tr.door = 0; tr.dir = 1; mpStep('truckBack'); }   // turns round and heads back to the plane (or home, after a letter)
       }
       const pl = sh.plane;
       if (pl && (sh.step === 'planeOut' || sh.step === 'planeIn')) {
@@ -1291,14 +1305,15 @@
   }
   function drawMp() {
     mp.rects = { mailbox: null, online: null, avatars: [] };
-    if (!mpOn()) return;
-    const M = MPC(), me = mp.state.me || {};
+    if (!mbOn()) return;
+    const M = MPC(), me = (mp.state && mp.state.me) || { company: mp.myCompany };
     // the mailbox, in your company's colours
     const mb = mailboxX();
     const mbGy = H - Math.min(12, groundAt(mb) * 0.5);
-    const mbOpts = { postDown: H - mbGy + 2, flag: mp.flag, mail: mp.mail > 0, door: mp.mbDoor > 0 ? Math.min(1, mp.mbDoor) : 0, glow: mp.mail > 0 && hover !== 'mp:mailbox', t };
+    const mbOpts = { postDown: H - mbGy + 2, flag: mp.flag, mail: hasMail(), door: mp.mbDoor > 0 ? Math.min(1, mp.mbDoor) : 0, glow: hasMail() && hover !== 'mp:mailbox', t };
     if (hover === 'mp:mailbox') mp.rects.mailbox = drawOutlined((g) => M.drawMailbox(g, mb, mbGy, company(me.company), mbOpts), mb - 70, mbGy - 150, 140, H - (mbGy - 150));
     else mp.rects.mailbox = M.drawMailbox(ctx, mb, mbGy, company(me.company), mbOpts);
+    if (!mpOn()) return;       // just the mailbox (for letters) when Friends is off
     // lobby avatars sitting in the snow
     for (const sp of lobbySpots()) {
       const w = mp.waves.get(sp.m.id);
@@ -1320,10 +1335,11 @@
     }
   }
   function drawMpFront() {
-    if (!mpOn()) return;
+    if (!mbOn()) return;
     const M = MPC(), sh = mp.show;
     // the truck drives on the ground
-    if (sh && sh.truck) { const tr = sh.truck; M.drawMailTruck(ctx, tr.x, H - Math.min(10, groundAt(clamp(tr.x, 0, W - 1)) * 0.5), tr.C, { dir: tr.dir, dist: tr.dist, door: tr.door, parcel: tr.parcel, t, scale: TRUCK_SCALE }); }
+    if (sh && sh.truck) { const tr = sh.truck; M.drawMailTruck(ctx, tr.x, H - Math.min(10, groundAt(clamp(tr.x, 0, W - 1)) * 0.5), tr.C, { dir: tr.dir, dist: tr.dist, door: tr.door, parcel: tr.parcel, letter: sh.type === 'letter', t, scale: TRUCK_SCALE }); }
+    if (!mpOn()) return;
     // the plane flies over everything on the ground
     if (sh && sh.plane && sh.plane.x != null) { const pl = sh.plane; M.drawTrail(ctx, sh.trail, pl.s); M.drawPlane(ctx, pl.x, pl.y, pl.s, pl.C, { t, dir: pl.dir, pitch: pl.pitch, gear: pl.gear, landingLight: pl.landing }); }
     // chat bubbles over lobby avatars (stepped up when two would touch)
@@ -1372,6 +1388,11 @@
       case 'news': mpToast(`${d.from.name} ${d.text}`, d.kind === 'item' && d.rarity ? `${d.rarity[0].toUpperCase()}${d.rarity.slice(1)}` : d.kind === 'ach' ? 'Achievement' : 'Winter Pass', d.from.avatar, d.rarity); break;
       case 'mail-out': mp.out += 1; mpEnqueue({ type: 'send', company: d.company || (mp.state && mp.state.me && mp.state.me.company) }); break;
       case 'plane-home': mpEnqueue({ type: 'home', company: d.company || (mp.state && mp.state.me && mp.state.me.company), card: d.title ? { title: d.title, sub: d.sub, avatar: d.avatar } : null }); break;
+      case 'letters': mp.letters = Math.max(0, Number(d.n) || 0); break;
+      case 'letter':     // update notes and news: your own van brings them, no plane
+        if (d.company) mp.myCompany = d.company;
+        if (!mp.queue.some((j) => j.letterId === d.id) && !(mp.show && mp.show.letterId === d.id)) mpEnqueue({ type: 'letter', letterId: d.id, mine: d.company || (mp.state && mp.state.me && mp.state.me.company) });
+        break;
       case 'mail-in':
         if (d.late) { mp.mail = Math.max(mp.mail, 1); break; }
         mpEnqueue({ type: 'deliver', mailId: d.mail.id, planeCompany: d.mail.company, mine: d.myCompany || (mp.state && mp.state.me && mp.state.me.company) });
@@ -1523,6 +1544,7 @@
       const car = tr.spans.find((sp) => sp.kind === 'gifts');
       if (car && (car.x0 + car.x1) / 2 > signRect.x + signRect.w * 0.7) {
         tr.hopped = true;
+        bridge.send('present-released', { golden: false });
         const slot = slotFor(false);
         const x0 = (car.x0 + car.x1) / 2, y0 = H - 72, tx = 24 + 8 + slot * 29 + 11, ty = signRect.y - 12, T = 0.95, g = 900;
         trainHop = { x: x0, y: y0, vx: (tx - x0) / T, vy: (ty - y0) / T - 0.5 * g * T, g, t: 0, T, slot, counts: tr.counts };
@@ -1882,6 +1904,7 @@
     if (d.globe != null) globeTarget = d.globe ? 1 : 0;
     if (d.cocoa != null) cocoa = !!d.cocoa;
     if (d.radio) radio = d.radio;
+    if (typeof d.letters === 'number') mp.letters = d.letters;
     if (d.tipsSeen) tipsSeen = { ...d.tipsSeen };
     setTimeout(() => bridge.send('diag', { renderer: P.kind }), 500);
     resize();
@@ -1918,6 +1941,7 @@
     if (!primary) return;
     const slot = slotFor(!!d.golden);
     drops.push({ x0: 24 + 8 + slot * 29, x: 0, y: -60, t: 0, golden: !!d.golden, counts: d.counts, slot });
+    bridge.send('present-released', { golden: !!d.golden });
   });
   bridge.on('sleigh', startSleigh);
   bridge.on('progress', (p) => { progress = p; if (p && p.passReady > 0) showTip('pass'); });
@@ -1940,7 +1964,7 @@
   window.__snow = {
     rebuildLedges, command, celebrate, update, draw, emitParticles,
     setSettings: (s) => Object.assign(settings, s), setActive: (id) => { activeId = id; },
-    mp: (d) => onMp(d), mpState: () => ({ show: mp.show && { type: mp.show.type, step: mp.show.step, truck: mp.show.truck && { x: mp.show.truck.x, dir: mp.show.truck.dir }, plane: mp.show.plane && mp.show.plane.x != null ? { x: mp.show.plane.x, y: mp.show.plane.y, s: mp.show.plane.s, dir: mp.show.plane.dir } : null }, queue: mp.queue.length, mail: mp.mail, out: mp.out, flag: mp.flag, balls: mp.balls.length, splats: mp.splats.length, toasts: mp.toasts.length, rects: mp.rects }), startGround: () => startGroundVehicle(), groundVeh: () => groundVeh, startTrainNow: (d) => startTrain(d), trainNow: () => !!train, pendingTrain: () => !!pendingTrain,
+    mp: (d) => onMp(d), mpState: () => ({ show: mp.show && { type: mp.show.type, step: mp.show.step, truck: mp.show.truck && { x: mp.show.truck.x, dir: mp.show.truck.dir }, plane: mp.show.plane && mp.show.plane.x != null ? { x: mp.show.plane.x, y: mp.show.plane.y, s: mp.show.plane.s, dir: mp.show.plane.dir } : null }, queue: mp.queue.length, mail: mp.mail, letters: mp.letters, out: mp.out, flag: mp.flag, balls: mp.balls.length, splats: mp.splats.length, toasts: mp.toasts.length, rects: mp.rects }), startGround: () => startGroundVehicle(), groundVeh: () => groundVeh, startTrainNow: (d) => startTrain(d), trainNow: () => !!train, pendingTrain: () => !!pendingTrain,
     rareFlake: () => { spawnRareFlake(); return rareFlake; }, rareFlakeState: () => rareFlake, setIdle: (n) => { idleSec = n; }, frost: () => frost.grow, passTag: () => passTag, setProgress: (p) => { progress = p; },
     setCursor: (c) => { cursor = c; }, storm: (d) => { storm = { elapsed: 0, duration: d }; }, targetFlakes: () => targetFlakes(), plowCount: () => stats.plows, fillGround: (v) => { for (let c = 0; c < ground.length; c++) ground[c] = v; }, groundVehNow: () => !!groundVeh,
     setPrimary: (p) => { primary = p; }, setPresents: (n) => { presentCount = n; shownPresents = n; },

@@ -20,6 +20,9 @@
       keysPerCrowbar: 1000, presentEveryMs: 1800000, keyStatus: { ok: true }, countdown: '12 days to Christmas', daysToChristmas: 12, loginOpen: false,
     };
     st.progress.spares = { 'sky-holly': 2, 'radio-candy': 1 };
+    const LT = window.SnowLetters ? window.SnowLetters.BY_ID : {};
+    st.letters = ['notes-3.0.1', 'notes-3.0', 'welcome'].filter((id) => LT[id]).map((id, i) => ({ id, at: Date.now() - (i * 3 + 1) * 3600e3, read: i > 0, title: LT[id].title, from: LT[id].from, body: LT[id].body }));
+    const pending = new Set();
     st.progress.owned.push('avatar-penguin', 'avatar-reindeer', 'avatar-elf', 'mail-snowflake-express', 'mail-aurora-courier');
     st.progress.equipped.avatar = 'avatar-elf'; st.progress.equipped.mail = 'mail-snowflake-express';
     const T = Date.now();
@@ -61,9 +64,12 @@
           st.progress.crowbars--;
           let r = I.roll(st.progress.owned, { golden });
           if (window.__mockForce) { const it = I.ITEMS.find((i) => i.rarity === window.__mockForce && !i.default); r = { item: it, duplicate: false }; }
-          if (!r.duplicate) { st.progress.owned.push(r.item.id); st.unseen.push(r.item.id); }
+          if (!r.duplicate) pending.add(r.item.id);
           return { item: r.item, duplicate: r.duplicate, bonus: r.duplicate ? 250 : 0 };
         }
+        if (ch === 'hub:revealed') { for (const id of arg ? [arg] : [...pending]) { if (pending.delete(id)) { st.progress.owned.push(id); st.unseen.push(id); } } return JSON.parse(JSON.stringify(st)); }
+        if (ch === 'hub:letter-read') { for (const l of st.letters) if (arg === 'all' || l.id === arg) l.read = true; return JSON.parse(JSON.stringify(st)); }
+        if (ch === 'hub:report-bug' || ch === 'hub:copy-bug') { window.__lastBug = { ch, arg }; return true; }
         if (ch === 'hub:equip') { st.progress.equipped[I.BY_ID[arg].cat] = arg; return true; }
         if (ch === 'hub:set-wallpaper') { st.progress.equipped.wallpaper = arg.id; return { ok: true }; }
         if (ch === 'hub:display-sizes') return [{ width: 1280, height: 800 }];
@@ -129,6 +135,7 @@
   // ---------- navigation ----------
   function show(tab) {
     if (tab === 'welcome') { openWelcome(); tab = 'home'; }
+    if (tab === 'letters') { tab = 'home'; setTimeout(() => openLetter(null), 60); }
     if (!$('#tab-' + tab)) tab = 'home';
     $$('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + tab));
     $$('.nav').forEach((n) => n.classList.toggle('active', n.dataset.tab === tab));
@@ -227,8 +234,11 @@
     const unseen = (S.unseen || []).filter((id) => p.owned.includes(id));
     $('#navInv').textContent = unseen.length ? unseen.length : '';
     const unread = (S.events || []).filter((e) => e.at > (S.eventsReadAt || 0)).length;
-    $('#navHome').textContent = unread && !$('#tab-home').classList.contains('active') ? unread : '';
+    const lettersNew = (S.letters || []).filter((l) => !l.read).length;
+    const homeN = (unread && !$('#tab-home').classList.contains('active') ? unread : 0) + lettersNew;
+    $('#navHome').textContent = homeN || '';
     renderMissed();
+    renderLetters();
     if (window.Friends) window.Friends.render();
     if (S.pass) {
       const ready = (S.pass.ready || []).length;
@@ -845,8 +855,7 @@
     }
     if (golden) S.progress.goldenPresents -= 1; else S.progress.presents -= 1;
     S.progress.crowbars -= 1;
-    if (!res.duplicate) S.progress.owned.push(res.item.id);
-    render();
+    render();      // the new item isn't in the inventory yet: it appears once you equip it or close the reveal
     await Gift.open(golden);
 
     // the reel
@@ -918,12 +927,23 @@
     if (window.SnowSound) SnowSound.fanfare(it.rarity);
     if (['epic', 'legendary', 'spirit'].includes(it.rarity)) api.invoke('hub:celebrate', it.rarity);
   }
-  function closeReveal() { $('#reveal').hidden = true; cancelAnimationFrame(revealAnim); }
+  // The opened item is held back (inventory, NEW badge, achievements, friends, the screen) until the reveal is done
+  async function finishReveal() {
+    const it = revealItem;
+    if (!it) return;
+    revealItem = null;
+    const st = await api.invoke('hub:revealed', it.id);
+    if (st && st.progress) { S = st; render(); }
+  }
+  function closeReveal() { $('#reveal').hidden = true; cancelAnimationFrame(revealAnim); finishReveal(); }
   $('#revealClose').addEventListener('click', closeReveal);
   $('#revealAgain').addEventListener('click', () => { closeReveal(); show('presents'); openPresent(S.progress.presents < 1); });
   $('#revealEquip').addEventListener('click', async () => {
-    const btn = $('#revealEquip'); btn.disabled = true; btn.textContent = revealItem.cat === 'wallpaper' ? 'Setting wallpaper\u2026' : 'Equipping\u2026';
-    await equip(revealItem.id);
+    if (!revealItem) return;
+    const it = revealItem;
+    const btn = $('#revealEquip'); btn.disabled = true; btn.textContent = it.cat === 'wallpaper' ? 'Setting wallpaper\u2026' : 'Equipping\u2026';
+    await finishReveal();
+    await equip(it.id);
     btn.disabled = false; btn.hidden = true;
   });
 
@@ -1072,6 +1092,56 @@
     show(tab);
     if (tab !== 'welcome' && S && !S.progress.welcomed) openWelcome();
   })();
+
+  // ---------- letters (update notes and news from your mail truck) ----------
+  function ago(at) { const m = Math.round((Date.now() - at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function renderLetters() {
+    const L = (S && S.letters) || [];
+    $('#lettersBox').hidden = !L.length;
+    $('#lettersList').innerHTML = L.slice(0, 8).map((l) => `<button class="lt ${l.read ? '' : 'unread'}" data-id="${esc(l.id)}"><span class="env">${l.read ? '\u2709\uFE0F' : '\uD83D\uDC8C'}</span><span><div class="tt">${esc(l.title)}</div><div class="fr">${esc(l.from)}</div></span><span class="tm">${ago(l.at)}</span></button>`).join('');
+    $$('#lettersList .lt').forEach((b) => b.addEventListener('click', () => openLetter(b.dataset.id)));
+  }
+  let letterNow = null;
+  async function openLetter(id) {
+    const L = (S && S.letters) || [];
+    const l = id ? L.find((x) => x.id === id) : (L.filter((x) => !x.read).pop() || L[0]);     // oldest unread first
+    if (!l) return;
+    letterNow = l.id;
+    $('#letterFrom').textContent = `From: ${l.from}`;
+    $('#letterTitle').textContent = l.title;
+    $('#letterBody').innerHTML = (l.body || []).map((p) => `<p>${esc(p)}</p>`).join('');
+    const more = L.filter((x) => !x.read && x.id !== l.id).length;
+    $('#letterNext').hidden = !more;
+    $('#letterCount').textContent = more ? `${more} more unread` : '';
+    $('#letterModal').hidden = false;
+    if (!l.read) {
+      l.read = true; render();
+      const st = await api.invoke('hub:letter-read', l.id);
+      if (st && st.progress) { S = st; render(); }
+    }
+    if (window.SnowSound && SnowSound.tick) SnowSound.tick(0.5);
+  }
+  $('#letterClose').addEventListener('click', () => { $('#letterModal').hidden = true; letterNow = null; });
+  $('#letterNext').addEventListener('click', () => openLetter(null));
+  $('#letterModal').addEventListener('click', (e) => { if (e.target.id === 'letterModal') { $('#letterModal').hidden = true; letterNow = null; } });
+
+  // ---------- report a bug ----------
+  $('#reportBug').addEventListener('click', () => { $('#bugModal').hidden = false; setTimeout(() => $('#bugTitle').focus(), 30); });
+  $('#bugCancel').addEventListener('click', () => { $('#bugModal').hidden = true; });
+  const bugData = () => ({ title: $('#bugTitle').value.trim(), text: $('#bugText').value.trim(), diag: $('#bugDiag').checked });
+  $('#bugSend').addEventListener('click', async () => {
+    const d = bugData();
+    if (!d.title && !d.text) { toast('Write a few words about what went wrong first.'); $('#bugText').focus(); return; }
+    await api.invoke('hub:report-bug', d);
+    $('#bugModal').hidden = true; $('#bugTitle').value = ''; $('#bugText').value = '';
+    toast('Opened the bug report in your browser. Press Submit there to send it. Thank you!', 5000);
+  });
+  $('#bugCopy').addEventListener('click', async () => {
+    const d = bugData();
+    await api.invoke('hub:copy-bug', { text: (d.title ? d.title + '\n\n' : '') + d.text });
+    toast('Copied! Paste it in a message to whoever shared Snow Day with you.', 4500);
+  });
 
   window.__hub = { celebrate, showReveal, openPresent, show, get state() { return S; } };
 })();

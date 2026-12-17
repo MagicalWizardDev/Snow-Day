@@ -45,6 +45,7 @@ function createStore(dir) {
     events: [],
     eventsReadAt: 0,
     tipsSeen: {},
+    letters: { got: [], inbox: [] },   // letters from your mail truck: ids delivered, and {id, at, read} in your mailbox
     paradeYear: 0,
     originalWallpaper: null,
     wallpaperFile: null,
@@ -209,6 +210,11 @@ function createStore(dir) {
       if (s.unseen.length !== before) save();
     },
     /** #152: one-time tips */
+    // ---- letters (update notes and news, brought by your own mail truck) ----
+    letters() { if (!s.letters || !Array.isArray(s.letters.got)) s.letters = { got: [], inbox: [] }; if (!Array.isArray(s.letters.inbox)) s.letters.inbox = []; return s.letters; },
+    letterGot(id) { const L = this.letters(); if (!L.got.includes(id)) { L.got.push(id); save(true); } },
+    letterDropped(id) { const L = this.letters(); if (!L.got.includes(id)) L.got.push(id); if (!L.inbox.some((x) => x.id === id)) L.inbox.unshift({ id, at: Date.now(), read: false }); L.inbox = L.inbox.slice(0, 40); save(true); },
+    letterRead(id) { const L = this.letters(); let ch = false; for (const x of L.inbox) if ((id === 'all' || x.id === id) && !x.read) { x.read = true; ch = true; } if (ch) save(); return ch; },
     tipSeen(id) { if (!s.tipsSeen) s.tipsSeen = {}; if (typeof id === 'string' && id.length < 40) { s.tipsSeen[id] = Date.now(); save(); } },
     setFlag(k) { if (!s.flags) s.flags = {}; if (s.flags[k]) return false; s.flags[k] = Date.now(); save(); return true; },
     addPresent() { s.presents += 1; s.stats.presentsReceived = (s.stats.presentsReceived || 0) + 1; save(true); },

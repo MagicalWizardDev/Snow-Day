@@ -10,6 +10,7 @@ const { createRadio } = require('./radio');
 const { createNet } = require('./net');
 const Pass = require('./pass');
 const Items = require('./items');
+const Letters = require('./letters');
 
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
@@ -104,7 +105,33 @@ function run() {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
   }
-  function presentCounts() { const s = store.get(); return { n: s.presents, g: s.goldenPresents }; }
+  // A new present is saved right away (so it's never lost), but it only counts (sign, menu, Snow Day window)
+  // once you can see it: falling from the sky, the sleigh or the train, or sitting on the sign.
+  const inbound = [];   // presents on their way down: { golden, onShow, timer }
+  function presentCounts() {
+    const s = store.get();
+    let n = s.presents, g = s.goldenPresents;
+    for (const p of inbound) { if (p.golden) g -= 1; else n -= 1; }
+    return { n: Math.max(0, n), g: Math.max(0, g) };
+  }
+  function countsWith(golden) { const c = presentCounts(); return golden ? { n: c.n, g: c.g + 1 } : { n: c.n + 1, g: c.g }; }
+  const canShowPresents = () => !settings.hidden && [...overlays.values()].some((o) => o.primary && !o.win.isDestroyed());
+  function presentInbound(golden, onShow) {
+    const p = { golden: !!golden, onShow };
+    p.timer = setTimeout(() => presentShown(p.golden, p), 4 * 60 * 1000);   // never drawn (screen asleep, snow hidden): count it anyway
+    inbound.push(p);
+  }
+  function presentShown(golden, which) {
+    let i = which ? inbound.indexOf(which) : inbound.findIndex((p) => p.golden === !!golden);
+    if (i < 0) i = 0;
+    const p = inbound[i];
+    if (!p) return;
+    inbound.splice(i, 1); clearTimeout(p.timer);
+    const counts = presentCounts();
+    for (const o of overlays.values()) if (!o.primary && !o.win.isDestroyed()) o.win.webContents.send('presents', counts);
+    if (p.onShow) p.onShow();
+    buildMenu(); pushHub();
+  }
   function checkAch() {
     for (const a of store.checkAchievements()) { notify(`Achievement: ${a.name}`); if (net) net.brag('ach', a.id); }
   }
@@ -134,7 +161,7 @@ function run() {
   function initPayload(o) {
     return {
       bounds: o.bounds, primary: o.primary, settings, loadout: loadoutNow(),
-      windows: latestWindows, sign: signLines(), presents: presentCounts(), progress: progressInfo(), globe: globeOn, cocoa: cocoaOn, radio: radioState, tipsSeen: store.get().tipsSeen || {},
+      windows: latestWindows, sign: signLines(), presents: presentCounts(), progress: progressInfo(), globe: globeOn, cocoa: cocoaOn, radio: radioState, letters: unreadLetters(), tipsSeen: store.get().tipsSeen || {},
     };
   }
   function createOverlay(d, primaryId) {
@@ -387,16 +414,15 @@ function run() {
     const xmas = Items.isChristmasWindow();
     const got = store.tickPresentClock(10000, xmas ? store.XMAS_PRESENT_EVERY_MS : store.PRESENT_EVERY_MS);
     if (!got) return;
-    const counts = presentCounts();
+    const arrived = () => notify(got.golden ? 'A GOLDEN present arrived!' : 'A present arrived!');
+    if (!canShowPresents()) { broadcast('presents', presentCounts()); arrived(); buildMenu(); pushHub(); return; }
+    const counts = countsWith(got.golden);      // what the sign shows once it lands
+    presentInbound(got.golden, arrived);           // counts from the moment it starts falling ('present-released')
     for (const o of overlays.values()) {
-      if (o.win.isDestroyed()) continue;
-      if (!o.primary) { o.win.webContents.send('presents', counts); continue; }
+      if (o.win.isDestroyed() || !o.primary) continue;
       if (xmas) { o.win.webContents.send('sleigh', { drop: true, golden: got.golden, counts }); lastSleighAt = Date.now(); }
       else o.win.webContents.send('present-drop', { counts, golden: got.golden });
     }
-    notify(got.golden ? 'A GOLDEN present arrived!' : 'A present arrived!');
-    buildMenu();
-    pushHub();
   }
   // Snow Day FM (#122): the radio warns a minute before storms, sleigh fly-bys and the parade
   const BULLETIN_LEAD_MS = 60 * 1000;
@@ -471,9 +497,9 @@ function run() {
     const cars = [];
     for (let i = 0; i < n; i++) cars.push(i === Math.floor(n / 2) ? 'tree' : 'gifts');
     const drop = Math.random() < 0.25;
-    if (drop) { store.addPresent(); flag('trainGift'); buildMenu(); pushHub(); }
+    if (drop) { store.addPresent(); flag('trainGift'); presentInbound(false, null); }   // counts once it hops off the train
     quest('train');
-    toPrimary('train', { cars, drop, counts: presentCounts() });
+    toPrimary('train', { cars, drop, counts: drop ? countsWith(false) : presentCounts() });
     store.logEvent('train', drop ? 'The holiday train came by and dropped off a present' : 'The holiday train came by');
     pushHub();
     flag('train');
@@ -565,15 +591,23 @@ function run() {
     });
     hub.loadFile(path.join(__dirname, 'hub.html'), { query: { tab: tab || 'home' } });
     hub.once('ready-to-show', () => { hub.show(); hub.focus(); if (isMac) app.focus({ steal: true }); });
-    hub.on('closed', () => { hub = null; });
+    hub.on('closed', () => { hub = null; finishReveal(null); });
+  }
+  const revealing = new Map();   // item id -> { duplicate, after }: opened, but the reveal isn't finished yet
+  function finishReveal(id) {
+    const ids = id ? [id] : [...revealing.keys()];
+    let any = false;
+    for (const k of ids) { const r = revealing.get(k); if (!r) continue; revealing.delete(k); any = true; try { r.after(); } catch (e) { log(`reveal: ${e.message}`); } }
+    if (any) { buildMenu(); pushHub(); }
   }
   function hubState() {
     const s = store.get();
+    const hide = (list) => (revealing.size ? (list || []).filter((x) => !(revealing.has(x) && !revealing.get(x).duplicate)) : list);
     return {
       platform: process.platform,
       version: app.getVersion(),
       settings,
-      progress: { keyProgress: s.keyProgress, keysTotal: s.keysTotal, crowbars: s.crowbars, presents: s.presents, goldenPresents: s.goldenPresents, presentClock: s.presentClock, owned: s.owned, spares: s.spares || {}, equipped: s.equipped, welcomed: s.welcomed, streak: s.streak, bestStreak: s.bestStreak, achievements: s.achievements },
+      progress: { keyProgress: s.keyProgress, keysTotal: s.keysTotal, crowbars: s.crowbars, presents: presentCounts().n, goldenPresents: presentCounts().g, presentClock: s.presentClock, owned: hide(s.owned), spares: s.spares || {}, equipped: s.equipped, welcomed: s.welcomed, streak: s.streak, bestStreak: s.bestStreak, achievements: s.achievements },
       xmas: Items.isChristmasWindow(),
       stats: store.stats(),
       keysPerCrowbar: store.KEYS_PER_CROWBAR,
@@ -583,10 +617,11 @@ function run() {
       daysToChristmas: daysToChristmas(),
       pass: store.passInfo(),
       quests: store.quests(settings),
-      unseen: store.get().unseen || [],
+      unseen: hide(store.get().unseen || []),
+      letters: letterList(),
       events: (store.get().events || []).slice(-50),
       eventsReadAt: store.get().eventsReadAt || 0,
-      net: net ? net.state() : null,
+      net: net ? netState() : null,
       loginOpen: (() => { try { return app.getLoginItemSettings().openAtLogin; } catch (e) { return false; } })(),
     };
   }
@@ -600,12 +635,61 @@ function run() {
     }, 250);
   }
 
+  // ---------- letters: update notes and news, brought by your own mail truck (no plane) ----------
+  let letterOut = null, letterTimer = null;
+  function unreadLetters() { return store.letters().inbox.filter((x) => !x.read && Letters.BY_ID[x.id]).length; }
+  function letterList() {
+    return store.letters().inbox.filter((x) => Letters.BY_ID[x.id]).map((x) => { const l = Letters.BY_ID[x.id]; return { id: x.id, at: x.at, read: !!x.read, title: l.title, from: l.from, body: l.body }; });
+  }
+  function myCompany() { const eq = store.get().equipped || {}; return (eq.mail || 'mail-polar-post').replace(/^mail-/, ''); }
+  function sendLetterCount() { toPrimary('mp', { k: 'letters', n: unreadLetters() }); }
+  function letterDropped(id) {
+    clearTimeout(letterTimer); letterTimer = null; letterOut = null;
+    store.letterDropped(id);
+    const l = Letters.BY_ID[id];
+    store.logEvent('mail', `Your mail truck dropped off a letter: ${l ? l.title : 'news'}`);
+    sendLetterCount(); buildMenu(); pushHub();
+    setTimeout(checkLetters, 90 * 1000);   // one at a time, with a breather in between
+  }
+  function checkLetters() {
+    const s = store.get(), L = store.letters();
+    if (!L.started) {   // first run of this version: new players skip old update notes, old players skip the welcome
+      L.started = true;
+      if (!s.welcomed) for (const id of Letters.skippedForNew(app.getVersion())) { if (!L.got.includes(id)) L.got.push(id); }
+      else if (!L.got.includes('welcome')) L.got.push('welcome');
+      store.save(true);
+    }
+    if (letterOut || !s.welcomed) return;
+    const next = Letters.due(L.got, app.getVersion())[0];
+    if (!next) return;
+    // focus mode or hidden snow: no truck, the letter just appears in the mailbox
+    if (settings.focus || !canShowPresents()) { letterDropped(next.id); return; }
+    letterOut = next.id;
+    store.letterGot(next.id);
+    letterTimer = setTimeout(() => { if (letterOut === next.id) letterDropped(next.id); }, 5 * 60 * 1000);
+    toPrimary('mp', { k: 'letter', id: next.id, company: myCompany() });
+  }
+  ipcMain.handle('hub:letter-read', (_e, id) => { if (typeof id === 'string' && store.letterRead(id)) { sendLetterCount(); buildMenu(); pushHub(); } return hubState(); });
+
   // ---------- multiplayer (3.0) ----------
   // what each net event does on screen
+  const mailArriving = new Map();   // mail id -> fallback timer: on its way by plane and truck, not in the mailbox yet
+  function netState() {
+    const st = net.state();
+    if (!st || !mailArriving.size || !Array.isArray(st.mailbox)) return st;
+    return { ...st, mailbox: st.mailbox.filter((m) => !mailArriving.has(m.id)) };
+  }
+  function mailShown(id) {
+    if (!mailArriving.has(id)) return;
+    clearTimeout(mailArriving.get(id)); mailArriving.delete(id);
+    const st = netState();
+    if (st) toPrimary('mp', { k: 'state', online: st.online, status: st.status, me: st.me, lobby: st.lobby, mail: st.mailbox.length });
+    buildMenu(); pushHub();
+  }
   function itemName(id) { const it = Items.BY_ID[id]; return it ? it.name : id; }
   function onNet(kind, a, b) {
     switch (kind) {
-      case 'state': pushHub(); if (a) toPrimary('mp', { k: 'state', online: a.online, status: a.status, me: a.me, lobby: a.lobby, mail: a.mailbox.length }); break;
+      case 'state': pushHub(); if (a) toPrimary('mp', { k: 'state', online: a.online, status: a.status, me: a.me, lobby: a.lobby, mail: a.mailbox.filter((m) => !mailArriving.has(m.id)).length }); break;
       case 'toast': notify(a, 'friends'); break;
       case 'chat': if (settings.showLobby !== false && !settings.focus) toPrimary('mp', { k: 'chat', from: a.from, name: a.name, avatar: a.avatar, text: a.text }); break;
       case 'poke': if (!settings.hidden && !settings.focus) toPrimary('mp', { k: 'poke', kind: a.kind, from: a.from }); store.logEvent('friends', a.kind === 'wave' ? `${a.from.name} waved at you` : `${a.from.name} threw a snowball at you`); break;
@@ -623,7 +707,9 @@ function run() {
         break;
       }
       case 'mail-in':
-        // focus mode: no plane or truck, the mail just appears in the mailbox
+        // focus mode: no plane or truck, the mail just appears in the mailbox. Otherwise it shows up (window,
+        // menu, mailbox flag) once the truck drops it off ('mp-dropped')
+        if (!b && !settings.focus && canShowPresents() && a && a.id) mailArriving.set(a.id, setTimeout(() => mailShown(a.id), 5 * 60 * 1000));
         toPrimary('mp', { k: 'mail-in', mail: a, late: !!b || !!settings.focus, myCompany: (net.state().me || {}).company });
         store.logEvent('mail', `Mail from ${a.from ? a.from.name : 'a friend'}`);
         buildMenu();
@@ -657,20 +743,31 @@ function run() {
     } catch (e) { return { t: 'err', code: e.message === 'offline' ? 'offline' : 'failed' }; }
   });
   ipcMain.on('mp-done', (_e, id) => { if (net && typeof id === 'string' && id.length <= 32) net.mailDone(id); });
-  ipcMain.on('mp-click', (_e, what) => { if (what === 'mailbox' || what === 'lobby' || what === 'online') openHub('friends'); });
+  ipcMain.on('mp-dropped', (_e, id) => { if (typeof id === 'string' && id.length <= 32) mailShown(id); });
+  ipcMain.on('present-released', (_e, d) => presentShown(!!(d && d.golden)));
+  ipcMain.on('letter-dropped', (_e, id) => { if (typeof id === 'string' && id === letterOut) letterDropped(id); });
+  ipcMain.on('mp-click', (_e, what) => {
+    if (what === 'mailbox') { const friendsOn = net && net.status() !== 'off'; openHub(unreadLetters() > 0 || !friendsOn ? 'letters' : 'friends'); return; }
+    if (what === 'lobby' || what === 'online') openHub('friends');
+  });
 
   ipcMain.handle('hub:get', () => hubState());
   ipcMain.handle('hub:open-present', (_e, golden) => {
+    const vis = presentCounts();
+    if ((golden ? vis.g : vis.n) < 1) return { error: 'no-present' };
     const r = store.openPresent(!!golden);
     if (r.error) return r;
     quest('presents');
-    if (net && !r.duplicate && ['rare', 'epic', 'legendary', 'spirit'].includes(r.item.rarity)) net.brag('item', r.item.id);
     broadcast('presents', presentCounts());
     sendProgress(true);
-    if (r.item.cat === 'lights' || r.item.cat === 'flakes' || r.item.cat === 'sky') rotateShuffle(false);
-    checkAch();
+    // nothing about the new item shows anywhere (inventory, achievements, friends, the screen) until the
+    // reveal is done: the player clicks Equip or Close (hub:revealed)
+    revealing.set(r.item.id, { duplicate: r.duplicate, after: () => {
+      if (net && !r.duplicate && ['rare', 'epic', 'legendary', 'spirit'].includes(r.item.rarity)) net.brag('item', r.item.id);
+      if (r.item.cat === 'lights' || r.item.cat === 'flakes' || r.item.cat === 'sky') rotateShuffle(false);
+      checkAch();
+    } });
     buildMenu();
-    pushHub();
     return { item: r.item, duplicate: r.duplicate, bonus: r.bonus, crowbarsFromBonus: r.crowbarsFromBonus, golden: r.golden };
   });
   ipcMain.handle('hub:pass-claim', (_e, which) => {
@@ -688,10 +785,12 @@ function run() {
     checkAch(); buildMenu(); pushHub();
     return { got: got.map((g) => ({ level: g.level, reward: g.reward, rarity: g.rarity, item: g.item })), best: Pass.bestRarity(got.map((g) => g.rarity)), state: hubState() };
   });
+  ipcMain.handle('hub:revealed', (_e, id) => { finishReveal(typeof id === 'string' ? id : null); return hubState(); });
   ipcMain.handle('hub:celebrate', (_e, rarity) => { broadcast('celebrate', rarity); });
   ipcMain.handle('hub:equip', (_e, id) => {
     const item = Items.BY_ID[id];
     if (!item || item.cat === 'wallpaper') return false;
+    if (revealing.has(id)) finishReveal(id);
     const ok = store.equip(id);
     if (ok) { if (shufflePicks[item.cat]) delete shufflePicks[item.cat]; broadcast('loadout', loadoutNow()); pushHub(); if (net && (item.cat === 'avatar' || item.cat === 'mail')) net.syncProfile(); }
     return ok;
@@ -826,6 +925,25 @@ function run() {
     return { rows, info, log: logTail, report };
   }
   ipcMain.handle('hub:diag', () => diagnostics());
+  // Report a bug: opens a new GitHub issue with the description (and, if they agree, the diagnostics) filled in
+  const BUG_URL = 'https://github.com/MagicalWizardDev/Snow-Day/issues/new';
+  ipcMain.handle('hub:report-bug', (_e, d) => {
+    d = d && typeof d === 'object' ? d : {};
+    const what = String(d.text || '').slice(0, 2500).trim();
+    const title = String(d.title || '').slice(0, 120).trim() || (what.split('\n')[0].slice(0, 80) || 'Bug report');
+    const dg = diagnostics();
+    const sys = `Snow Day ${dg.info.version} \u2022 ${dg.info.os} \u2022 Electron ${dg.info.electron}\nDisplays: ${dg.info.displays}`;
+    let body = `**What happened**\n${what || '(describe the bug here)'}\n\n**My computer**\n${sys}\n`;
+    if (d.diag) {
+      const rows = dg.rows.map((r) => `[${r.level}] ${r.name}: ${r.detail}`).join('\n');
+      body += `\n<details><summary>Diagnostics</summary>\n\n\`\`\`\n${rows}\n\nLast log lines:\n${dg.log.slice(-2500)}\n\`\`\`\n</details>\n`;
+    }
+    const url = `${BUG_URL}?labels=bug&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`.slice(0, 7900);
+    shell.openExternal(url);
+    store.logEvent('info', 'Opened a bug report');
+    return true;
+  });
+  ipcMain.handle('hub:copy-bug', (_e, d) => { const { clipboard } = require('electron'); clipboard.writeText(`${String((d && d.text) || '').slice(0, 2500)}\n\n${diagnostics().report}`); return true; });
   ipcMain.handle('hub:copy-report', () => { const { clipboard } = require('electron'); clipboard.writeText(diagnostics().report); return true; });
   ipcMain.handle('hub:fix', async (_e, id) => {
     if (id === 'keys') { if (keyCounter) keyCounter.requestPermission(); if (isMac) shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent'); }
@@ -833,7 +951,7 @@ function run() {
     else if (id === 'show') updateSettings({ hidden: false });
     return true;
   });
-  ipcMain.handle('hub:welcomed', () => { store.get().welcomed = true; store.save(true); return true; });
+  ipcMain.handle('hub:welcomed', () => { store.get().welcomed = true; store.save(true); setTimeout(checkLetters, 25 * 1000); return true; });
 
   // ---------- tray ----------
   function trayIcon() {
@@ -852,7 +970,7 @@ function run() {
     const radio = (label, value) => ({ label, type: 'radio', checked: settings.intensity === value, click: () => updateSettings({ intensity: value }) });
     const menu = Menu.buildFromTemplate([
       { label: `Snow Day ${app.getVersion()} \u2014 ${countdownText()}`, enabled: false },
-      { label: `Presents: ${s.presents}${s.goldenPresents ? ` (+${s.goldenPresents} golden)` : ''}   Crowbars: ${s.crowbars}   Typing: ${s.keyProgress}/${store.KEYS_PER_CROWBAR}`, enabled: false },
+      { label: `Presents: ${presentCounts().n}${presentCounts().g ? ` (+${presentCounts().g} golden)` : ''}   Crowbars: ${s.crowbars}   Typing: ${s.keyProgress}/${store.KEYS_PER_CROWBAR}`, enabled: false },
       ...(s.streak > 1 ? [{ label: `Snow streak: ${s.streak} days`, enabled: false }] : []),
       { label: `${st.flakesToday.toLocaleString()} flakes today \u00b7 ${st.plowsTotal} plows sent`, enabled: false },
       { type: 'separator' },
@@ -931,6 +1049,8 @@ function run() {
     setInterval(pollRadio, 1500);
     setTimeout(pollRadio, 1500);
     setInterval(tickPresents, 10000);
+    setTimeout(checkLetters, 40 * 1000);
+    setInterval(checkLetters, 5 * 60 * 1000);
     setInterval(checkSleigh, 60000);
     setTimeout(checkSleigh, 20000);
     setInterval(checkIdle, 2000);

@@ -49,6 +49,7 @@
     { id: 'cocoa-express', name: 'Cocoa Express', short: 'COCOA EXPRESS', rarity: 'uncommon', body: '#5b3320', body2: '#3b1f12', trim: '#fff3e2', stripe: '#e8b36a', text: '#fff3e2', logo: 'mug' },
     { id: 'northern-star', name: 'Northern Star Air', short: 'NORTHERN STAR AIR', rarity: 'rare', body: '#123f63', body2: '#1f6d94', trim: '#f2f7ff', stripe: '#ffd23f', text: '#ffffff', logo: 'star', stars: true },
     { id: 'peppermint-post', name: 'Peppermint Post', short: 'PEPPERMINT POST', rarity: 'epic', body: '#2f9b6e', body2: '#1d6e4c', trim: '#ffffff', stripe: '#e2243a', text: '#ffffff', logo: 'swirl' },
+    { id: 'north-pole-post', name: 'North Pole Post', short: 'NORTH POLE POST', rarity: 'spirit', body: '#b3141f', body2: '#14633a', trim: '#fff6dc', stripe: '#ffd23f', text: '#fff6dc', logo: 'star', stars: true, shine: true },
     { id: 'golden-bell', name: 'Golden Bell Delivery', short: 'GOLDEN BELL DELIVERY', rarity: 'legendary', body: '#d6a52b', body2: '#a8761a', trim: '#fff6dc', stripe: '#8e1420', text: '#5a1a12', logo: 'bell', shine: true },
   ];
   const COMPANY = Object.fromEntries(COMPANIES.map((c) => [c.id, c]));
@@ -496,6 +497,7 @@
     { id: 'cookies', name: 'Cookies & Milk', rarity: 'rare', bg: '#ffe9d6' },
     { id: 'star', name: 'Christmas Star', rarity: 'epic', bg: '#22305e' },
     { id: 'mrs-claus', name: 'Mrs. Claus', rarity: 'legendary', bg: '#ffe0ea' },
+    { id: 'spirit', name: 'Christmas Spirit', rarity: 'spirit', bg: '#5a1020' },
   ];
   const AVATAR = Object.fromEntries(AVATARS.map((a) => [a.id, a]));
   const RARITY_RING = { common: '#c3cad6', uncommon: '#3fd16b', rare: '#3d8bff', epic: '#a65cff', legendary: '#ffb020', spirit: '#ff5470' };
@@ -770,6 +772,26 @@
         ctx.fillStyle = '#fff'; for (const [px2, py2] of [[-13, -12], [13, -10], [12, 14]]) { ctx.beginPath(); ctx.arc(px2, py2, 1, 0, TAU); ctx.fill(); }
         break;
       }
+      case 'spirit': {
+        // a glowing little Christmas spirit with a holly crown, surrounded by sparkles
+        const glow = ctx.createRadialGradient(0, 2, 2, 0, 2, 20); glow.addColorStop(0, 'rgba(255,235,160,0.9)'); glow.addColorStop(1, 'rgba(255,200,80,0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 2, 20, 0, TAU); ctx.fill();
+        const body = ctx.createRadialGradient(-3, -2, 1, 0, 3, 14); body.addColorStop(0, '#ffffff'); body.addColorStop(0.7, '#fff3d0'); body.addColorStop(1, '#ffd98a');
+        ctx.fillStyle = body; ctx.beginPath();
+        ctx.moveTo(0, -11); ctx.bezierCurveTo(10, -11, 12, 0, 11, 8); ctx.quadraticCurveTo(9, 14, 5, 12); ctx.quadraticCurveTo(2, 17, -1, 13); ctx.quadraticCurveTo(-5, 17, -7, 12); ctx.quadraticCurveTo(-12, 12, -11, 6); ctx.bezierCurveTo(-12, -2, -9, -11, 0, -11);
+        ctx.fill();
+        eye(ctx, -3.6, 0.5, 1.5, '#3a2410'); eye(ctx, 3.6, 0.5, 1.5, '#3a2410');
+        ctx.strokeStyle = '#a5541c'; ctx.lineWidth = 1.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 3.5, 2.8, 0.2, Math.PI - 0.2); ctx.stroke();
+        blush(ctx, -6.5, 4.5, 2); blush(ctx, 6.5, 4.5, 2);
+        // holly crown
+        ctx.fillStyle = '#1e9a48';
+        for (const [lx, rot] of [[-5, -0.5], [5, 0.5], [0, 0]]) { ctx.save(); ctx.translate(lx, -11); ctx.rotate(rot); ctx.beginPath(); ctx.ellipse(0, -2.5, 2.4, 4.6, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+        ctx.fillStyle = '#e0202f'; for (const bx of [-2.2, 2.2, 0]) { ctx.beginPath(); ctx.arc(bx, bx ? -11.5 : -13.5, 1.8, 0, TAU); ctx.fill(); }
+        // sparkles
+        ctx.fillStyle = '#fff6c2';
+        for (const [sx, sy, sr] of [[-14, -10, 2.4], [14, -6, 2], [12, 12, 1.6], [-13, 11, 1.8]]) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, q = i % 2 ? sr * 0.35 : sr; ctx.lineTo(sx + Math.cos(a) * q, sy + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
+        break;
+      }
       case 'mrs-claus':
         ctx.fillStyle = '#eef0f4'; ctx.beginPath(); ctx.arc(0, -10, 6, 0, TAU); ctx.fill();
         ctx.beginPath(); ctx.arc(0, 2, 14, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
@@ -811,7 +833,13 @@
     face(ctx, A.id, r * 0.95);
     ctx.restore();
     // ring: rarity colour, thicker on hover
-    ctx.strokeStyle = o.ring || RARITY_RING[A.rarity]; ctx.lineWidth = Math.max(2, r * 0.13) * (o.hover ? 1.4 : 1);
+    let ring = o.ring || RARITY_RING[A.rarity];
+    if (!o.ring && A.rarity === 'spirit' && ctx.createConicGradient) {
+      const cg = ctx.createConicGradient((o.t || 0) * 1.5, x, y);
+      ['#ff3d5a', '#ffd23f', '#2ecc71', '#ff3d5a', '#ffd23f', '#2ecc71', '#ff3d5a'].forEach((c, i, a) => cg.addColorStop(i / (a.length - 1), c));
+      ring = cg;
+    }
+    ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, r * 0.13) * (o.hover ? 1.4 : 1);
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
     // online dot
     if (o.online != null) {

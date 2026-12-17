@@ -904,6 +904,15 @@
         ctx.moveTo(3, -46); ctx.lineTo(5, -56); ctx.lineTo(9, -59); ctx.moveTo(5, -52); ctx.lineTo(1, -56); ctx.stroke(); ctx.lineCap = 'butt';
         ctx.fillStyle = '#4a2c14'; circle(ctx, 7.5, -36.5, 1.8); ctx.fill();
         break;
+      case 'spirit': {
+        // a green elf-style hat with a gold band and a glowing star on the tip
+        ctx.fillStyle = k.hat; ctx.beginPath(); ctx.moveTo(-8.5, -42); ctx.lineTo(8.5, -42); ctx.quadraticCurveTo(4, -56, -12, -61); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd23f'; rr(ctx, -9, -44.5, 18, 3.6, 1.8); ctx.fill();
+        const tw = 0.6 + 0.4 * Math.sin((t || 0) * 5);
+        ctx.shadowColor = '#ffe680'; ctx.shadowBlur = 6 * tw; ctx.fillStyle = '#fff3a0';
+        ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * TAU, q = i % 2 ? 1.5 : 3.6; ctx.lineTo(-12 + Math.cos(a) * q, -61 + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        break;
+      }
       case 'santa':
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-4, -34); ctx.quadraticCurveTo(3, -22, 8.5, -34); ctx.closePath(); ctx.fill();
         ctx.fillStyle = k.hat; ctx.beginPath(); ctx.moveTo(-8, -42); ctx.lineTo(8, -42); ctx.quadraticCurveTo(0, -55, -13, -51); ctx.closePath(); ctx.fill();
@@ -961,12 +970,21 @@
     if (k.pattern === 'ginger') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = -8; x < 9; x += 3) { ctx.moveTo(x, -16); ctx.lineTo(x + 1.5, -14.5); } ctx.stroke(); ctx.fillStyle = '#ff4b6b'; circle(ctx, 0, -27, 1.4); ctx.fill(); ctx.fillStyle = '#3fd06b'; circle(ctx, 0, -22, 1.4); ctx.fill(); }
     if (k.pattern === 'snowman') { ctx.fillStyle = '#1b1b1f'; for (const y of [-28, -23, -18]) { circle(ctx, 1, y, 1.3); ctx.fill(); } }
     if (k.pattern === 'reindeer') { ctx.fillStyle = '#f2e2c8'; ctx.beginPath(); ctx.ellipse(1, -21, 5, 6, 0, 0, TAU); ctx.fill(); }
+    if (k.pattern === 'spirit') {
+      // a knitted Christmas sweater: a white zigzag band, a little tree, and gold dots
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-9, -27);
+      for (let x = -9; x <= 9; x += 3) ctx.lineTo(x + 1.5, (x / 3) % 2 ? -25 : -28.5);
+      ctx.lineTo(9, -24); ctx.lineTo(-9, -24); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1e9a48'; ctx.beginPath(); ctx.moveTo(1, -23); ctx.lineTo(5, -16.5); ctx.lineTo(-3, -16.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; for (const [dx, dy] of [[-5, -19], [7, -21], [-6, -15.5], [7, -15.5], [1, -24]]) { circle(ctx, dx, dy, 0.9); ctx.fill(); }
+    }
     const vg = ctx.createLinearGradient(0, -33, 0, -14); vg.addColorStop(0, 'rgba(255,255,255,0.25)'); vg.addColorStop(1, 'rgba(0,0,0,0.2)');
     ctx.fillStyle = vg; ctx.fillRect(-10, -34, 20, 21);
     ctx.restore();
     coat(); ctx.strokeStyle = 'rgba(20,20,30,0.5)'; ctx.lineWidth = 0.9; ctx.stroke();
     if (k.pattern === 'santa') { ctx.fillStyle = '#fff'; ctx.fillRect(-8.5, -17, 17.5, 3); ctx.fillStyle = '#1b1b1f'; ctx.fillRect(-8.5, -22, 17.5, 2.6); ctx.fillStyle = '#ffd700'; ctx.fillRect(-1.5, -22.5, 3.2, 3.6); }
     else if (k.pattern === 'elf') { ctx.fillStyle = '#d4202f'; ctx.fillRect(-8.5, -19, 17.5, 2.6); ctx.fillStyle = '#ffd700'; circle(ctx, 1, -25, 1.2); ctx.fill(); circle(ctx, 1, -29, 1.2); ctx.fill(); }
+    else if (k.pattern === 'spirit') { ctx.fillStyle = '#ffffff'; ctx.fillRect(-8.5, -15.5, 17.5, 1.8); }
     else if (!['snowman', 'ginger', 'reindeer'].includes(k.pattern)) {
       ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(3, -32); ctx.lineTo(3, -14); ctx.stroke(); // zipper
       ctx.fillStyle = 'rgba(0,0,0,0.18)'; rr(ctx, -6, -20, 5, 3, 1); ctx.fill(); // pocket

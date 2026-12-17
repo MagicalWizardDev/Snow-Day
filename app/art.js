@@ -289,6 +289,11 @@
       ctx.beginPath(); ctx.moveTo(-4, -44); ctx.lineTo(-7, -54); ctx.lineTo(-11, -56); ctx.moveTo(-7, -50); ctx.lineTo(-3, -54);
       ctx.moveTo(3, -44); ctx.lineTo(5, -54); ctx.lineTo(9, -57); ctx.moveTo(5, -50); ctx.lineTo(1, -54); ctx.stroke();
       ctx.fillStyle = '#ff2d2d'; ctx.shadowColor = '#ff2d2d'; ctx.shadowBlur = 5 + Math.sin(t * 4) * 3; circle(ctx, 7.5, -35, 2); ctx.fill(); ctx.shadowBlur = 0;
+    } else if (k.pattern === 'spirit') {
+      ctx.fillStyle = k.hat; ctx.beginPath(); ctx.moveTo(-8, -41); ctx.lineTo(8, -41); ctx.quadraticCurveTo(3, -55, -12, -59); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(-8.5, -43, 17, 3.2);
+      ctx.fillStyle = '#fff3a0'; ctx.shadowColor = '#ffe680'; ctx.shadowBlur = 4 + Math.sin(t * 5) * 2;
+      ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, q = i % 2 ? 1.4 : 3.4; ctx.lineTo(-12 + Math.cos(a) * q, -59 + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
     } else if (k.pattern === 'santa') {
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-4, -33); ctx.quadraticCurveTo(3, -22, 8, -33); ctx.closePath(); ctx.fill();
       ctx.fillStyle = k.hat; ctx.beginPath(); ctx.moveTo(-8, -41); ctx.lineTo(8, -41); ctx.quadraticCurveTo(0, -54, -12, -50); ctx.closePath(); ctx.fill();
@@ -311,6 +316,13 @@
     rr(ctx, -8, -31, 16, 19, 6); ctx.fillStyle = k.coat; ctx.fill();
     if (k.pattern === 'santa') { ctx.fillStyle = '#fff'; ctx.fillRect(-8, -16, 16, 3); ctx.fillStyle = '#222'; ctx.fillRect(-8, -21, 16, 2.5); ctx.fillStyle = '#ffd700'; ctx.fillRect(-1.5, -21.5, 3, 3.5); }
     if (k.pattern === 'elf') { ctx.fillStyle = '#d4202f'; ctx.fillRect(-8, -18, 16, 2.5); ctx.fillStyle = '#ffd700'; circle(ctx, 0, -25, 1.3); ctx.fill(); }
+    if (k.pattern === 'spirit') {
+      ctx.save(); rr(ctx, -8, -31, 16, 19, 6); ctx.clip();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-8, -26); for (let x = -8; x <= 8; x += 3) ctx.lineTo(x + 1.5, (x / 2) % 2 ? -24 : -27.5); ctx.lineTo(8, -23); ctx.lineTo(-8, -23); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1e9a48'; ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(4, -15.5); ctx.lineTo(-4, -15.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; for (const [dx, dy] of [[-5, -18], [6, -20], [-5, -14.5], [6, -14.5]]) { circle(ctx, dx, dy, 0.9); ctx.fill(); }
+      ctx.restore();
+    }
     // scarf
     ctx.fillStyle = k.scarf; rr(ctx, -7, -32, 14, 4, 2); ctx.fill();
     const flap = Math.sin(t * 7) * 2;

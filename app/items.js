@@ -4,11 +4,11 @@
   'use strict';
 
   // Each rarity is 3x rarer than the one before it (exponential odds).
-  // weights are the chance per normal present, in percent (legendary and spirit kept at their original odds)
+  // weights are the chance per normal present, in percent (3.0: common down to 50%, most of that to uncommon, some to rare)
   const RARITIES = [
-    { id: 'common', name: 'Common', color: '#b0bec5', weight: 59.1758 },
-    { id: 'uncommon', name: 'Uncommon', color: '#5cc56b', weight: 19.7253 },
-    { id: 'rare', name: 'Rare', color: '#4a90ff', weight: 15 },
+    { id: 'common', name: 'Common', color: '#b0bec5', weight: 50 },
+    { id: 'uncommon', name: 'Uncommon', color: '#5cc56b', weight: 26.6253 },
+    { id: 'rare', name: 'Rare', color: '#4a90ff', weight: 17.2758 },
     { id: 'epic', name: 'Epic', color: '#b05cff', weight: 5 },
     { id: 'legendary', name: 'Legendary', color: '#ffb300', weight: 0.8242 },
     { id: 'spirit', name: 'Christmas Spirit', color: '#ff3d5a', weight: 0.2747 },
@@ -74,6 +74,7 @@
     { id: 'avatar-cookies', cat: 'avatar', name: "Cookies & Milk", rarity: 'rare', data: { avatar: 'cookies' } },
     { id: 'avatar-star', cat: 'avatar', name: "Christmas Star", rarity: 'epic', data: { avatar: 'star' } },
     { id: 'avatar-mrs-claus', cat: 'avatar', name: "Mrs. Claus", rarity: 'legendary', data: { avatar: 'mrs-claus' } },
+    { id: 'avatar-spirit', cat: 'avatar', name: "Christmas Spirit", rarity: 'spirit', data: { avatar: 'spirit' } },
     { id: 'mail-polar-post', cat: 'mail', name: "Polar Post", rarity: 'common', default: true, data: { company: 'polar-post' } },
     { id: 'mail-snowflake-express', cat: 'mail', name: "Snowflake Express", rarity: 'uncommon', data: { company: 'snowflake-express' } },
     { id: 'mail-evergreen-air', cat: 'mail', name: "Evergreen Air Mail", rarity: 'uncommon', data: { company: 'evergreen-air' } },
@@ -88,6 +89,7 @@
     { id: 'mail-northern-star', cat: 'mail', name: "Northern Star Air", rarity: 'rare', data: { company: 'northern-star' } },
     { id: 'mail-peppermint-post', cat: 'mail', name: "Peppermint Post", rarity: 'epic', data: { company: 'peppermint-post' } },
     { id: 'mail-golden-bell', cat: 'mail', name: "Golden Bell Delivery", rarity: 'legendary', data: { company: 'golden-bell' } },
+    { id: 'mail-north-pole-post', cat: 'mail', name: "North Pole Post", rarity: 'spirit', data: { company: 'north-pole-post' } },
     // ================= Radio (under the sign) =================
     { id: 'radio-walnut', cat: 'radio', name: 'Walnut', rarity: 'common', default: true, data: R('#8a4a22', '#5a2c12', '#6b3818', '#e0b56a', { pattern: 'wood' }) },
     { id: 'radio-cream', cat: 'radio', name: 'Cream Bakelite', rarity: 'common', data: R('#efe3c8', '#cdbd98', '#8a5a34', '#c9a25a', { grille: 'bars', grilleCol: '#e8dcc0', handle: '#7a5232' }) },
@@ -179,6 +181,7 @@
     { id: 'salt-plaid', cat: 'salt', name: 'Lumberjack Plaid', rarity: 'rare', data: P('#b3261e', '#1b1b1f', { pattern: 'plaid', accent: '#1b1b1f' }) },
     { id: 'salt-ice', cat: 'salt', name: 'Glacier', rarity: 'epic', data: P('#9fd8ff', '#ffffff', { pattern: 'ice', decor: ['lights', 'wreath', 'icicles'] }) },
     { id: 'salt-gold', cat: 'salt', name: 'Gilded Spreader', rarity: 'legendary', data: P('#e0a92a', '#fff2c4', { pattern: 'gold', decor: XMAS }) },
+    { id: 'salt-spirit', cat: 'salt', name: 'North Pole Spreader', rarity: 'spirit', data: P('#d4202f', '#ffd700', { pattern: 'spirit', decor: XMAS }) },
 
     // ================= Snowblower =================
     { id: 'blower-classic', cat: 'blower', name: 'Barn Red', rarity: 'common', default: true, data: P('#c8372d', '#f5b700') },
@@ -193,6 +196,7 @@
     { id: 'blower-flakes', cat: 'blower', name: 'Snowflake Decals', rarity: 'rare', data: P('#2c62c9', '#ffffff', { pattern: 'snowflakes', accent: '#ffffff' }) },
     { id: 'blower-starry', cat: 'blower', name: 'Starry Night', rarity: 'epic', data: P('#16205a', '#ffd23f', { pattern: 'starry' }) },
     { id: 'blower-aurora', cat: 'blower', name: 'Aurora Blower', rarity: 'legendary', data: P('#3fd0a0', '#ffffff', { pattern: 'aurora' }) },
+    { id: 'blower-spirit', cat: 'blower', name: 'Jingle Blower', rarity: 'spirit', data: P('#d4202f', '#ffd700', { pattern: 'spirit' }) },
 
     // ================= Mini plow (ATV, window tops) =================
     { id: 'mini-classic', cat: 'mini', name: 'Little Red', rarity: 'common', default: true, data: P('#d94333', '#f5b700') },
@@ -222,6 +226,7 @@
     { id: 'kid-reindeer', cat: 'kid', name: 'Reindeer Onesie', rarity: 'epic', data: K('#8b5a2b', '#8b5a2b', '#d94333', 'reindeer') },
     { id: 'kid-snowman', cat: 'kid', name: 'Snowman Costume', rarity: 'epic', data: K('#f4f6fa', '#1b1b1f', '#d4202f', 'snowman') },
     { id: 'kid-santa', cat: 'kid', name: 'Little Santa', rarity: 'legendary', data: K('#d4202f', '#d4202f', '#ffffff', 'santa') },
+    { id: 'kid-spirit', cat: 'kid', name: 'Christmas Spirit Sweater', rarity: 'spirit', data: K('#c41a28', '#1e9a48', '#ffd23f', 'spirit') },
 
     // ================= Wallpapers (change your real desktop wallpaper) =================
     { id: 'wp-own', cat: 'wallpaper', name: 'Your own wallpaper', rarity: 'common', default: true, data: { scene: null } },

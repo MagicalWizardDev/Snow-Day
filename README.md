@@ -21,7 +21,7 @@ Each download has a `READ ME FIRST.txt` with the install steps.
 
 - **Made for work:** clicks go straight through the snow, Focus mode keeps things quiet, and you can pause, hide or melt the snow any time (`Cmd/Ctrl+Alt+S` hides it).
 - **Little moments:** snow plows, salt trucks and snowblowers, an hourly holiday train, surprise blizzards, snowmen, Santa's sleigh on Christmas Eve, and a snow globe when you step away.
-- **Collecting:** presents with 237 items across six rarities, a 99-level Winter Pass in December, daily quests and 44 achievements.
+- **Collecting:** presents with 242 items across six rarities, including a Christmas Spirit item in every category, a 99-level Winter Pass in December, daily quests and 44 achievements.
 - **Friends:** friend codes, lobbies with chat bubbles, snowballs, mail planes that fly gifts between screens, and safe trades.
 
 ## Playing with friends

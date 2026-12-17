@@ -238,7 +238,11 @@
         if (!v) { v = buildEngine(it.type); voices.set(it.id, v); }
         // loudness by distance past the edge of the screen; a little Doppler as it passes
         const off = it.x < 0 ? -it.x : it.x > 1 ? it.x - 1 : 0;
-        const dist = Math.exp(-off * 3.2);
+        let dist = Math.exp(-off * 3.2);
+        if (v.E.plane) {   // the plane swells as it flies over the middle of the screen and fades toward the sides
+          const c = clamp(1 - Math.abs(it.x - 0.5) * 2, 0, 1), sm = c * c * (3 - 2 * c);
+          dist *= 0.22 + 0.78 * sm;
+        }
         const rx = it.x - 0.5, r = Math.sqrt(rx * rx + 0.16);
         const radial = (it.dir * it.speed / (it.screenW || 1440)) * (rx / r);
         const doppler = 1 / (1 + radial * 0.11);

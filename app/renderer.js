@@ -1158,7 +1158,32 @@
   const mp = { state: null, mail: 0, out: 0, queue: [], show: null, bubbles: new Map(), waves: new Map(), toasts: [], balls: [], splats: [], rects: { mailbox: null, online: null, avatars: [] }, mbDoor: 0, mbGlow: 0, flag: 0 };
   const mpOn = () => !!(mp.state && mp.state.status && mp.state.status !== 'off' && MPC() && primary);
   const company = (id) => (MPC().COMPANY[id] || MPC().COMPANIES[0]);
-  const mailboxX = () => (signRect ? signRect.x + signRect.w + 36 : 230);
+  // Draws `paint` (into the area x, y, w, h) with the sign's hover look: a soft gold glow and a 2px gold rim
+  // that follow the drawing's exact outline. Returns whatever `paint` returns.
+  let olA = null, olB = null;
+  function drawOutlined(paint, x, y, w, h) {
+    const pw = Math.ceil(w * dpr), ph = Math.ceil(h * dpr);
+    if (!olA) { olA = document.createElement('canvas'); olB = document.createElement('canvas'); }
+    for (const c of [olA, olB]) if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    const a = olA.getContext('2d'), b = olB.getContext('2d');
+    a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, pw, ph);
+    a.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
+    const out = paint(a);
+    // the silhouette, in the sign's hover gold
+    b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, pw, ph);
+    b.globalCompositeOperation = 'source-over'; b.drawImage(olA, 0, 0);
+    b.globalCompositeOperation = 'source-in'; b.fillStyle = '#ffd75a'; b.fillRect(0, 0, pw, ph);
+    b.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,215,90,0.95)'; ctx.shadowBlur = 16;          // glow
+    ctx.drawImage(olB, x, y, w, h);
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    for (let i = 0; i < 12; i++) { const k = (i / 12) * Math.PI * 2; ctx.drawImage(olB, x + Math.cos(k) * 2, y + Math.sin(k) * 2, w, h); }   // 2px rim
+    ctx.drawImage(olA, x, y, w, h);
+    ctx.restore();
+    return out;
+  }
+  const mailboxX = () => (signRect ? signRect.x + signRect.w + 58 : 252);
   const TRUCK_SPEED = 170, LOBBY_SHOWN = 5;
   // plows wait for the mail truck; the mail truck waits for the train (and for any plow already out)
   const mpTruckBusy = () => !!(mp.show && mp.show.truck) || mp.queue.some((j) => j.type !== 'home');
@@ -1267,8 +1292,10 @@
     const M = MPC(), me = mp.state.me || {};
     // the mailbox, in your company's colours
     const mb = mailboxX();
-    mp.rects.mailbox = M.drawMailbox(ctx, mb, H - Math.min(12, groundAt(mb) * 0.5), company(me.company), { flag: mp.flag, mail: mp.mail > 0, door: mp.mbDoor > 0 ? Math.min(1, mp.mbDoor) : 0, glow: mp.mail > 0 && hover !== 'mp:mailbox', t });
-    if (hover === 'mp:mailbox') { const r = mp.rects.mailbox; ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4); ctx.restore(); }
+    const mbGy = H - Math.min(12, groundAt(mb) * 0.5);
+    const mbOpts = { postDown: H - mbGy + 2, flag: mp.flag, mail: mp.mail > 0, door: mp.mbDoor > 0 ? Math.min(1, mp.mbDoor) : 0, glow: mp.mail > 0 && hover !== 'mp:mailbox', t };
+    if (hover === 'mp:mailbox') mp.rects.mailbox = drawOutlined((g) => M.drawMailbox(g, mb, mbGy, company(me.company), mbOpts), mb - 70, mbGy - 150, 140, H - (mbGy - 150));
+    else mp.rects.mailbox = M.drawMailbox(ctx, mb, mbGy, company(me.company), mbOpts);
     // lobby avatars sitting in the snow
     for (const sp of lobbySpots()) {
       const w = mp.waves.get(sp.m.id);
@@ -1616,7 +1643,9 @@
   function drawSignAndPresents() {
     if (!primary) { signRect = null; presentRects = []; return; }
     const lift = settings.radio && !settings.radioPos && !radioDrag && A.RADIO ? A.SIGN.h + A.RADIO.h + A.RADIO.gap : A.SIGN.lift;   // leave room for the radio under it
-    signRect = A.drawSign(ctx, 24, H, signLines, hover === 'sign', t, progress, lift, loadout.sign);
+    // hovered: the same gold glow and rim, following the whole sign: board, snow and pole
+    if (hover === 'sign') signRect = drawOutlined((g) => A.drawSign(g, 24, H, signLines, false, t, progress, lift, loadout.sign), 6, H - lift - 26, A.SIGN.w + 40, lift + 26);
+    else signRect = A.drawSign(ctx, 24, H, signLines, false, t, progress, lift, loadout.sign);
     drawPassTag();
     presentRects = [];
     const n = Math.min(5, shownPresents);

@@ -207,7 +207,8 @@
     ctx.translate(x, gy); ctx.scale(1.3, 1.3);
     // post
     const pg = ctx.createLinearGradient(-4, 0, 4, 0); pg.addColorStop(0, '#6b4320'); pg.addColorStop(0.5, '#8a5a2e'); pg.addColorStop(1, '#5a371a');
-    ctx.fillStyle = pg; ctx.fillRect(-3.5, -58, 7, 58);
+    const below = Math.max(0, (o.postDown || 0) / 1.3);   // the post can reach further down, to the bottom of the screen
+    ctx.fillStyle = pg; ctx.fillRect(-3.5, -58, 7, 58 + below);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-3.5, -58, 7, 2);
     // little bracket
     ctx.fillStyle = '#5a371a'; ctx.fillRect(-12, -60, 24, 4);

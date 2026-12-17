@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snow Day</title>
+<meta name="claude:search" content="The website for Snow Day, a cozy desktop app for Mac and Windows that lets snow fall over your windows while you work. It shows the trailer, screenshots, features for focus, collecting and friends, and download buttons. Styled like the app's own dark pine-green window with candy-cane red and gold.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d241d;--bg2:#123226;--panel:rgba(255,255,255,.06);--panel2:rgba(255,255,255,.1);--line:rgba(255,255,255,.12);--ink:#f4f1e8;--muted:#a9bdb3;--red:#d4202f;--red2:#ff4b57;--gold:#ffd23f;--snow:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(30px,4vw,44px)}
+h3{font-size:19px}
+p{margin:0}
+a{color:inherit}
+.band{position:relative;padding-block:clamp(48px,7vw,96px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin-inline:auto}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:12px 22px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid transparent;cursor:pointer;font-size:16px}
+.btn.red{background:linear-gradient(180deg,#e43a47,var(--red));color:#fff;box-shadow:0 8px 24px rgba(212,32,47,.35)}
+.btn.ghost{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn[aria-disabled=true]{opacity:.55;cursor:default;box-shadow:none}
+.lead{font-size:clamp(17px,1.6vw,19px);color:#dfe8e2;max-width:60ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<!-- header -->
+<style>
+header{position:sticky;top:0;z-index:20;background:rgba(9,28,22,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:22px;height:64px;padding-inline:max(5vw,16px);max-width:none}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;font-size:19px}
+.brand img{width:34px;height:34px;border-radius:8px}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav a{text-decoration:none;color:var(--muted);font-weight:600;padding:8px 12px;border-radius:10px}
+nav a:hover{background:var(--panel);color:var(--ink)}
+header .btn{min-height:40px;padding:8px 16px}
+@media (max-width:760px){nav{display:none}header .btn{margin-left:auto}}
+</style>
+<header><div class="wrap">
+  <a class="brand" href="#top"><img src="icon.png" alt="">Snow Day</a>
+  <nav><a href="#focus">Made for work</a><a href="#trailer">Trailer</a><a href="#collect">Collect</a><a href="#friends">Friends</a><a href="#faq">FAQ</a></nav>
+  <a class="btn red" href="#download">Download</a>
+</div></header>
+
+<!-- hero -->
+<style>
+#top{overflow:hidden;background:radial-gradient(1100px 640px at 78% -12%,#1d4a3a 0%,var(--bg) 62%);padding-bottom:0}
+#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(40px,5.4vw,64px);font-weight:900}
+.hero .lead{margin-top:18px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.meta{margin-top:14px;font-size:14px;color:var(--muted)}
+.meta b{color:var(--gold);font-weight:700}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45);background:#0a1c16}
+.shot .bar{display:flex;gap:7px;padding:10px 12px;background:rgba(255,255,255,.05);border-bottom:1px solid var(--line)}
+.shot .bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.shot .bar i+i{background:#febc2e}.shot .bar i+i+i{background:#28c840}
+.shot img,.shot video{display:block;width:100%;height:auto}
+.ground{position:relative;height:clamp(40px,6vw,80px);margin-top:clamp(36px,5vw,64px);background:var(--snow);border-radius:50% 50% 0 0/100% 100% 0 0;margin-inline:-6vw}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="top">
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div class="wrap hero">
+    <div>
+      <h1>A snow day for your desktop</h1>
+      <p class="lead">Snow falls over your windows while you work, piles up on their edges and gets plowed away. Typing earns Candy Cane Crowbars to open presents, and it all stays out of your way.</p>
+      <div class="ctas">
+        <a class="btn red dl" data-os="mac" href="downloads/Snow-Day-3.0-Mac.zip">Download for Mac</a>
+        <a class="btn ghost dl" data-os="win" href="downloads/Snow-Day-3.0-Windows.zip">Download for Windows</a>
+      </div>
+      <p class="meta"><b>Free</b> · Version 3.0 · Mac with Apple Silicon and Windows 10 / 11</p>
+      <p class="meta dlnote" hidden>Download links are being set up. Check back soon.</p>
+    </div>
+    <div class="shot"><div class="bar"><i></i><i></i><i></i></div><img src="shots/train.jpg" alt="Snow Day on a desktop: snow on two windows, the sign and radio in the corner, and the holiday train rolling by with a decorated tree car"></div>
+  </div>
+  <div class="ground"></div>
+</section>
+
+<!-- made for work -->
+<style>
+#focus{background:var(--snow);color:#16271f}
+#focus .lead{color:#3c5248}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(28px,4vw,56px);align-items:start;margin-top:8px}
+.points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pt{background:#eef5f1;border:1px solid #d9e6df;border-radius:14px;padding:18px}
+.pt h3{color:#0d241d;margin-bottom:6px}
+.pt p{color:#3c5248;font-size:15px}
+.pt .ic{width:36px;height:36px;border-radius:10px;background:#0d241d;display:grid;place-items:center;margin-bottom:12px}
+.pt .ic svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.points{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="focus">
+  <div class="wrap cols">
+    <div>
+      <h2>Cozy, and made for getting work done</h2>
+      <p class="lead" style="margin-top:16px">Snow Day lives on top of your desktop without getting in the way. Clicks go straight through the snow, and when you need to concentrate, Focus mode turns it into a quiet background.</p>
+      <div class="shot" style="margin-top:26px;box-shadow:0 20px 50px rgba(13,36,29,.25)"><div class="bar" style="background:#e9f0ec;border-color:#d9e6df"><i></i><i></i><i></i></div><img src="shots/piles.jpg" alt="Snow piled along the tops of two windows, with garland and twinkling lights"></div>
+    </div>
+    <div class="points" id="pts"></div>
+  </div>
+</section>
+
+<!-- trailer -->
+<style>
+#trailer{background:linear-gradient(180deg,var(--bg2),var(--bg))}
+#trailer .wrap{text-align:center}
+#trailer .lead{margin:14px auto 0}
+.player{max-width:1040px;margin:34px auto 0}
+</style>
+<section class="band" id="trailer">
+  <div class="wrap">
+    <h2>Watch the trailer</h2>
+    <p class="lead">A minute with plows, the holiday train, a surprise blizzard, presents, the Winter Pass and mail planes flying between friends.</p>
+    <div class="shot player"><video controls playsinline preload="metadata" poster="poster.jpg" src="trailer.mp4"></video></div>
+  </div>
+</section>
+
+<!-- gallery -->
+<style>
+#gallery{background:var(--bg)}
+.gal-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.gal-nav{display:flex;gap:8px}
+.gal-nav button{all:unset;width:44px;height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;font-size:20px}
+.gal-nav button:focus-visible{outline:3px solid var(--gold)}
+.gal{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:26px 2px 12px;scrollbar-width:thin}
+.gal figure{flex:0 0 min(78vw,560px);margin:0;scroll-snap-align:start}
+.gal figure .shot{box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.gal figcaption{margin-top:12px}
+.gal figcaption b{display:block;font-size:17px}
+.gal figcaption span{color:var(--muted);font-size:15px}
+</style>
+<section class="band" id="gallery">
+  <div class="wrap">
+    <div class="gal-head"><h2>Little moments all day</h2><div class="gal-nav"><button id="prev" aria-label="Previous screenshot">&#8249;</button><button id="next" aria-label="Next screenshot">&#8250;</button></div></div>
+    <div class="gal" id="gal" tabindex="0" aria-label="Screenshots"></div>
+  </div>
+</section>
+
+<!-- collect -->
+<style>
+#collect{background:var(--snow);color:#16271f}
+#collect .lead{color:#3c5248}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:30px}
+.stat{border-radius:14px;padding:18px 20px;background:#0d241d;color:var(--ink)}
+.stat b{display:block;font-size:clamp(32px,4vw,44px);font-weight:900;color:var(--gold);line-height:1.1}
+.stat span{color:var(--muted);font-size:15px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}
+.pair .shot{box-shadow:0 20px 50px rgba(13,36,29,.25)}
+.rar{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.rar span{padding:5px 12px;border-radius:999px;font-weight:700;font-size:14px;color:#fff}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="collect">
+  <div class="wrap">
+    <h2>Type, earn crowbars, open presents</h2>
+    <p class="lead" style="margin-top:16px">Every 1,000 key presses earns a Candy Cane Crowbar, and a new present arrives every half hour. Crack them open for skins: plows, trains, signs, radios, sky tints, snowflakes, wallpapers, avatars and more.</p>
+    <div class="rar" id="rar"></div>
+    <div class="stats" id="stats"></div>
+    <div class="pair">
+      <div class="shot"><img src="shots/presents.jpg" alt="Opening a present: a new snow plow skin is revealed"></div>
+      <div class="shot"><img src="shots/pass.jpg" alt="Claiming Winter Pass rewards with confetti"></div>
+    </div>
+  </div>
+</section>
+
+<!-- friends -->
+<style>
+#friends{background:radial-gradient(900px 520px at 15% 0%,#1d4a3a 0%,var(--bg) 60%)}
+.fr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,4vw,56px);align-items:center}
+.list{display:grid;gap:12px;margin-top:24px}
+.li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:14px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.li .n{width:40px;height:40px;border-radius:12px;background:linear-gradient(180deg,#e43a47,var(--red));display:grid;place-items:center}
+.li .n svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.li p{color:var(--muted);font-size:15px}
+.stack2{display:grid;gap:16px}
+@media (max-width:860px){.fr{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="friends">
+  <div class="wrap fr">
+    <div>
+      <h2>Snow days are better with friends</h2>
+      <p class="lead" style="margin-top:16px">Add friends with a code, hang out in a lobby by the sign, and send gifts that fly across in your own mail plane. Everyone's progress stays their own.</p>
+      <div class="list" id="frl"></div>
+    </div>
+    <div class="stack2">
+      <div class="shot"><img src="shots/lobby.jpg" alt="A lobby by the sign: four friends' avatars with chat bubbles and a friend's unlock pop-up"></div>
+      <div class="shot"><img src="shots/mailIn.jpg" alt="A friend's golden mail plane arriving on screen"></div>
+    </div>
+  </div>
+</section>
+
+<!-- download -->
+<style>
+#download{background:var(--snow);color:#16271f}
+#download .lead{color:#3c5248}
+.dls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:30px}
+.card{border-radius:18px;padding:26px;background:#0d241d;color:var(--ink);display:flex;flex-direction:column;gap:14px}
+.card h3{font-size:24px}
+.card .sz{color:var(--muted);font-size:15px}
+.card ol{margin:0;padding-left:20px;color:#dfe8e2;font-size:15px;display:grid;gap:6px}
+.card code{background:rgba(255,255,255,.1);padding:1px 6px;border-radius:6px;font-size:14px}
+.card .btn{align-self:flex-start;margin-top:auto}
+.note{margin-top:18px;font-size:15px;color:#3c5248;max-width:80ch}
+@media (max-width:760px){.dls{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="download">
+  <div class="wrap">
+    <h2>Download Snow Day 3.0</h2>
+    <p class="lead" style="margin-top:16px">Free, no account needed. Everything except the Friends features works offline.</p>
+    <div class="dls">
+      <div class="card">
+        <h3>Mac</h3>
+        <p class="sz">Apple Silicon (M1, M2, M3, M4) · 106 MB</p>
+        <ol>
+          <li>Unzip <code>Snow-Day-3.0-Mac.zip</code> and open the new folder.</li>
+          <li>Open Terminal, type <code>bash</code> and a space, drag <b>Install Snow Day.command</b> into the window and press Return.</li>
+          <li>To let typing earn crowbars, switch on Snow Day in System Settings › Privacy &amp; Security › Input Monitoring. Only the number of presses is counted.</li>
+        </ol>
+        <a class="btn red dl" data-os="mac" href="downloads/Snow-Day-3.0-Mac.zip">Download for Mac</a>
+      </div>
+      <div class="card">
+        <h3>Windows</h3>
+        <p class="sz">Windows 10 and 11 · 132 MB</p>
+        <ol>
+          <li>Unzip <code>Snow-Day-3.0-Windows.zip</code> anywhere you like, such as Documents.</li>
+          <li>Double-click <b>Snow Day.exe</b>.</li>
+          <li>If Windows says “Windows protected your PC”, click More info, then Run anyway.</li>
+        </ol>
+        <a class="btn red dl" data-os="win" href="downloads/Snow-Day-3.0-Windows.zip">Download for Windows</a>
+      </div>
+    </div>
+    <p class="note dlnote" hidden>Download links are being set up. Check back soon.</p>
+    <p class="note">Playing with friends needs a small free server that one person sets up once on Cloudflare. The steps are in <code>DEPLOY.md</code> in the source download.</p>
+  </div>
+</section>
+
+<!-- faq -->
+<style>
+#faq{background:var(--bg)}
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:28px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+summary{cursor:pointer;font-weight:700;font-size:17px;min-height:28px}
+summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px;border-radius:6px}
+details p{margin-top:10px;color:var(--muted);font-size:15px}
+@media (max-width:760px){.faq{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div class="faq" id="faqs"></div>
+  </div>
+</section>
+
+<!-- footer -->
+<style>
+footer{background:#081a14;border-top:1px solid var(--line);padding:28px max(5vw,16px);color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+footer .brand{color:var(--ink);font-size:16px}
+footer .brand img{width:26px;height:26px}
+</style>
+<footer><div class="wrap">
+  <a class="brand" href="#top"><img src="icon.png" alt="">Snow Day</a>
+  <span>Version 3.0 · Made for cozy winter work days</span>
+  <a href="#download">Download</a>
+</div></footer>
+
+<script>
+{
+const ic = {
+  click: '<path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1l-2.1 2.1M6.1 11.9l-2.1 2.1"/>',
+  focus: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  globe: '<circle cx="12" cy="10" r="7"/><path d="M6 20h12M9 17l-1 3M15 17l1 3"/>',
+  radio: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M7 3l10 4M7 12h4M7 15h4"/><circle cx="16" cy="13.5" r="2.5"/>',
+  quiet: '<path d="M4 12h3l4-4v8l-4-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/>',
+  mail: '<path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.6 3.5 5.2"/>',
+  swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg>`;
+
+const points = [
+  ['click', 'Never in your way', 'Snow, plows and the train sit on a see-through layer. Clicks and typing go straight through to your apps.'],
+  ['focus', 'Focus mode', 'One switch for very light snow, plows at most every 25 minutes, and nothing that pops up until you turn it off.'],
+  ['keys', 'Rewards for your work', 'Every 1,000 key presses earns a crowbar. Only the number of presses is counted, never what you type.'],
+  ['globe', 'A break when you step away', 'Leave your desk and the screen turns into a snow globe while frost creeps in from the corners.'],
+  ['radio', 'Music on your sign', 'A little radio under the sign controls Spotify, and Snow Day FM announces trains and storms a minute ahead.'],
+  ['quiet', 'Quiet by default', 'Sounds start off, and you can pause the snow, hide it or melt it all from the menu or with a shortcut.'],
+];
+document.getElementById('pts').innerHTML = points.map(([k, t, d]) => `<div class="pt"><div class="ic">${svg(k)}</div><h3>${t}</h3><p>${d}</p></div>`).join('');
+
+const shots = [
+  ['plows', 'Plows clear the snow', 'Plows, salt trucks, snowblowers and a kid with a shovel take turns.'],
+  ['train', 'The holiday train', 'Rolls by every hour, and sometimes drops off a present.'],
+  ['storm', 'Surprise blizzards', 'Two to five minutes of heavy snow, with a warning on the radio.'],
+  ['snowman', 'Snowmen', 'Deep drifts build themselves into a snowman.'],
+  ['sleigh', 'Santa on Christmas Eve', 'His sleigh flies past and drops a present by parachute.'],
+  ['globe', 'The snow globe', 'Appears when you step away and vanishes when you’re back.'],
+  ['mailOut', 'Mail trucks', 'Your truck picks up gifts from the mailbox beside the sign.'],
+  ['friends', 'The Friends tab', 'Friend codes, lobbies, chat, mail, trades and a weekly leaderboard.'],
+];
+document.getElementById('gal').innerHTML = shots.map(([f, t, d]) => `<figure><div class="shot"><img loading="lazy" src="shots/${f}.jpg" alt="${t}"></div><figcaption><b>${t}</b><span>${d}</span></figcaption></figure>`).join('');
+const gal = document.getElementById('gal');
+const step = (dir) => { const f = gal.querySelector('figure'); gal.scrollBy({ left: dir * (f.offsetWidth + 18), behavior: 'smooth' }); };
+document.getElementById('prev').addEventListener('click', () => step(-1));
+document.getElementById('next').addEventListener('click', () => step(1));
+gal.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } });
+
+const rar = [['Common', '#7d8a84'], ['Uncommon', '#2e9e4a'], ['Rare', '#2f6fd6'], ['Epic', '#8a3fd1'], ['Legendary', '#d98a00'], ['Christmas Spirit', '#c41a28']];
+document.getElementById('rar').innerHTML = rar.map(([n, c]) => `<span style="background:${c}">${n}</span>`).join('');
+const stats = [['237', 'items to collect'], ['99', 'Winter Pass levels in December'], ['3', 'new quests every day'], ['44', 'achievements']];
+document.getElementById('stats').innerHTML = stats.map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+
+const fr = [
+  ['users', 'Friend codes and lobbies', 'Share a code, see who’s online on your sign, and sit together in a lobby with your avatars.'],
+  ['chat', 'Chat bubbles and snowballs', 'Talk in speech bubbles with emojis, wave, or throw a snowball across to a friend’s screen.'],
+  ['mail', 'Mail by plane', 'Send a present or a note twice a day for free. Your truck picks it up, your plane flies it over, and theirs delivers it.'],
+  ['swap', 'Safe trades', 'Swap spare items. Both of you confirm the same offer, and any change clears both confirmations.'],
+  ['shield', 'Built to be safe', 'Mail and trades are friends-only. Chat filters bad words and links, and you can block or report anyone.'],
+];
+document.getElementById('frl').innerHTML = fr.map(([k, t, d]) => `<div class="li"><div class="n">${svg(k)}</div><div><h3>${t}</h3><p>${d}</p></div></div>`).join('');
+
+const faqs = [
+  ['Is it free?', 'Yes. Snow Day is free, with no account and no ads.'],
+  ['Does it read what I type?', 'No. It only counts how many keys you press to earn crowbars. On a Mac you switch this on yourself in Input Monitoring, and you can leave it off.'],
+  ['Will it slow my computer down?', 'Snow is drawn on the graphics card, and Focus mode makes it even lighter. You can pause or hide the snow any time.'],
+  ['Can I hide it quickly?', `Yes. Use the menu bar or tray icon, or the shortcut Cmd+Alt+S on a Mac and Ctrl+Alt+S on Windows.`],
+  ['Does it work offline?', 'Everything except the Friends features works offline, and your progress is saved on your own computer.'],
+  ['Which computers does it run on?', 'Macs with Apple Silicon (M1 and newer) and Windows 10 or 11 PCs.'],
+];
+document.getElementById('faqs').innerHTML = faqs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+
+// downloads: the buttons point at downloads/ next to this page; if the files aren't there yet, say so
+const dls = [...document.querySelectorAll('a.dl')];
+const check = (url) => fetch(url, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+Promise.all([check('downloads/Snow-Day-3.0-Mac.zip'), check('downloads/Snow-Day-3.0-Windows.zip')]).then(([mac, win]) => {
+  const ok = { mac, win };
+  let missing = false;
+  for (const a of dls) if (!ok[a.dataset.os]) { missing = true; a.setAttribute('aria-disabled', 'true'); a.removeAttribute('href'); a.title = 'Coming soon'; }
+  if (missing) document.querySelectorAll('.dlnote').forEach((n) => (n.hidden = false));
+});
+
+// gentle snowfall in the header area
+const cv = document.getElementById('snow'), cx = cv.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W = 0, H = 0, flakes = [];
+const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); const n = Math.round((W * H) / 9000); flakes = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.4, v: 18 + Math.random() * 40, p: Math.random() * 6 })); };
+const snowRO = new ResizeObserver(size); snowRO.observe(cv);
+let last = performance.now();
+const draw = (now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  cx.clearRect(0, 0, W, H); cx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const f of flakes) {
+    if (!still) { f.y += f.v * dt; f.x += Math.sin(now / 1400 + f.p) * 12 * dt; if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; } }
+    cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, Math.PI * 2); cx.fill();
+  }
+  if (!still) requestAnimationFrame(draw);
+};
+requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>

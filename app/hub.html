@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Snow Day</title>
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+<canvas id="bgsnow"></canvas>
+<div class="app">
+  <nav class="side">
+    <div class="brand">
+      <canvas id="brandFlake" width="64" height="64"></canvas>
+      <div><div class="brand-name">Snow Day</div><div class="brand-sub" id="countdownSmall"></div></div>
+    </div>
+    <button class="nav" data-tab="home"><span class="ico">&#127968;</span>Home<span class="badge" id="navHome"></span></button>
+    <button class="nav" data-tab="presents"><span class="ico">&#127873;</span>Presents<span class="badge" id="navPresents"></span></button>
+    <button class="nav" data-tab="pass"><span class="ico">&#10052;&#65039;</span>Winter Pass<span class="badge" id="navPass"></span></button>
+    <button class="nav" data-tab="friends"><span class="ico">&#128101;</span>Friends<span class="badge" id="navFriends"></span></button>
+    <button class="nav" data-tab="inventory"><span class="ico">&#127890;</span>Inventory<span class="badge" id="navInv"></span></button>
+    <button class="nav" data-tab="settings"><span class="ico">&#9881;&#65039;</span>Settings</button>
+    <button class="nav" data-tab="stats"><span class="ico">&#128202;</span>Snow stats</button>
+    <button class="nav" data-tab="diag"><span class="ico">&#129658;</span>Diagnostics<span class="badge" id="navDiag"></span></button>
+    <div class="side-foot">
+      <div class="crowbar-mini"><canvas class="crowbar-ico" width="40" height="40"></canvas><span id="sideCrowbars">0</span> crowbars</div>
+      <div class="bar"><div class="fill" id="sideBar"></div></div>
+      <div class="muted small" id="sideKeys"></div>
+      <button class="link small" id="helpBtn">How Snow Day works</button>
+      <div class="muted small" id="appVersion"></div>
+    </div>
+  </nav>
+
+  <main>
+    <!-- HOME -->
+    <section class="tab" id="tab-home">
+      <div class="hero">
+        <div>
+          <div class="eyebrow">Snow Day</div>
+          <h1 id="countdownBig"></h1>
+          <p class="muted">Snow is falling on your screen. Type to earn Candy Cane Crowbars, catch a present every 30 minutes, and unlock new plows, wallpapers and more.</p>
+        </div>
+        <canvas id="heroArt" width="360" height="200"></canvas>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="card-title">Presents waiting</div>
+          <div class="big" id="homePresents">0</div>
+          <div class="muted small" id="homeNext"></div>
+          <button class="btn primary" data-go="presents">Open presents</button>
+        </div>
+        <div class="card">
+          <div class="card-title">Candy Cane Crowbars</div>
+          <div class="big" id="homeCrowbars">0</div>
+          <div class="bar"><div class="fill" id="homeBar"></div></div>
+          <div class="muted small" id="homeKeys"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Snow streak</div>
+          <div class="big" id="homeStreak">1</div>
+          <div class="muted small" id="homeStreakNote"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Collection</div>
+          <div class="big" id="homeCollection">0</div>
+          <div class="muted small">items unlocked</div>
+          <button class="btn" data-go="inventory">Inventory</button>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn" id="actPlow">&#128668; Send the plow</button>
+        <button class="btn" id="actMelt">&#9728;&#65039; Melt the snow</button>
+        <button class="btn" id="actPause"></button>
+      </div>
+      <div class="notice" id="keyNotice" hidden></div>
+      <div class="missed">
+        <div class="sec-head"><h3>What did I miss?</h3><button class="btn small-btn" id="missedMore">Show all</button></div>
+        <div class="missed-list" id="missedList"></div>
+      </div>
+    </section>
+
+    <!-- PRESENTS -->
+    <section class="tab" id="tab-presents">
+      <h2>Presents</h2>
+      <div class="present-stage">
+        <div class="stage-left">
+          <canvas id="giftCanvas" width="680" height="560"></canvas>
+          <div class="stage-counts"><b id="pCount">0</b> presents &middot; <b id="gCount">0</b> golden &middot; <b id="cCount">0</b> crowbars</div>
+          <div class="row-actions center">
+            <button class="btn primary large" id="openBtn">Open a present</button>
+            <button class="btn gold large" id="openGoldBtn">Open a golden present</button>
+          </div>
+          <div class="muted small" id="openHint"></div>
+        </div>
+        <div class="stage-right">
+          <div class="card-title">What's inside</div>
+          <table class="odds" id="oddsTable"></table>
+          <p class="muted small">Every 1,000 key presses earns a Candy Cane Crowbar. A new present arrives every 30 minutes while Snow Day is running (every 15 minutes on Christmas Eve and Day). About 1 in 25 is a <b>golden present</b> with better odds for Epic and up. Duplicates give +250 typing progress instead.</p>
+          <p class="muted small" id="xmasNote"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVENTORY -->
+    <section class="tab" id="tab-friends">
+      <div class="fr-head">
+        <h2>Friends</h2>
+        <div class="net-status" id="netStatus"><span class="dot"></span><span id="netStatusText">Offline</span></div>
+      </div>
+
+      <!-- not online yet -->
+      <div class="fr-setup card" id="frSetup">
+        <div class="fr-setup-art"><canvas id="frSetupArt" width="420" height="150"></canvas></div>
+        <div class="card-title">Play with friends</div>
+        <p class="muted">Add friends with a friend code, hang out in a lobby and chat, wave and throw snowballs, send mail by plane, and trade. Your progress stays your own, on this computer.</p>
+        <div class="fr-form">
+          <label>Your name<input type="text" id="frName" maxlength="16" placeholder="2 to 16 letters"></label>
+          <label>Server address<input type="text" id="frServer" maxlength="200" placeholder="snow-day.your-name.workers.dev"></label>
+        </div>
+        <div class="row-actions left"><button class="btn primary" id="frGoOnline">Go online</button><span class="muted small" id="frSetupNote"></span></div>
+      </div>
+
+      <!-- online -->
+      <div class="fr-grid" id="frMain" hidden>
+        <div class="fr-col">
+          <div class="card fr-me">
+            <canvas id="frMeAvatar" width="128" height="128"></canvas>
+            <div class="fr-me-info">
+              <div class="fr-me-name" id="frMeName"></div>
+              <div class="fr-code">Friend code <b id="frMeCode"></b><button class="btn small" id="frCopyCode">Copy</button></div>
+              <div class="fr-company"><canvas id="frMeCompany" width="150" height="56"></canvas><span id="frMeCompanyName"></span></div>
+              <div class="row-actions left"><button class="btn small" id="frPickAvatar">Change avatar</button><button class="btn small" id="frPickCompany">Change mail company</button></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Friends</div>
+            <div class="fr-add"><input type="text" id="frAddCode" maxlength="12" placeholder="Friend code, like 7K2P-QX4M"><button class="btn" id="frAdd">Add</button></div>
+            <div class="fr-requests" id="frRequests"></div>
+            <div class="fr-list" id="frList"></div>
+            <details class="fr-blocked" id="frBlockedWrap"><summary>Blocked</summary><div id="frBlocked"></div></details>
+          </div>
+
+          <div class="card">
+            <div class="card-title">This week</div>
+            <div class="team" id="frTeam"></div>
+            <div class="board" id="frBoard"></div>
+          </div>
+        </div>
+
+        <div class="fr-col">
+          <div class="card fr-lobby">
+            <div class="card-title">Lobby</div>
+            <div id="frLobbyNone">
+              <p class="muted small">A lobby puts everyone's avatar by your sign, with chat bubbles. Share the code with anyone you want to invite.</p>
+              <div class="row-actions left"><button class="btn primary" id="frLobbyCreate">Create a lobby</button>
+                <input type="text" id="frLobbyCode" maxlength="8" placeholder="Lobby code"><button class="btn" id="frLobbyJoin">Join</button></div>
+            </div>
+            <div id="frLobbyIn" hidden>
+              <div class="lobby-top"><div>Code <b id="frLobbyShow"></b> <button class="btn small" id="frLobbyCopy">Copy</button></div><button class="btn small" id="frLobbyLeave">Leave</button></div>
+              <div class="lobby-members" id="frMembers"></div>
+              <div class="chat-log" id="frChat"></div>
+              <div class="chat-input">
+                <button class="btn emoji-btn" id="frEmojiBtn" title="Emoji">&#128512;</button>
+                <input type="text" id="frChatText" maxlength="200" placeholder="Say something nice">
+                <button class="btn primary" id="frChatSend">Send</button>
+                <div class="emoji-pop" id="frEmoji" hidden></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card fr-mail">
+            <div class="card-title">Mailbox</div>
+            <div class="mail-top"><span id="frDaily"></span><button class="btn primary" id="frSendMail">Send mail</button></div>
+            <div class="mail-list" id="frMailList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-inventory">
+      <div class="inv-head">
+        <h2>Inventory</h2>
+        <div class="muted" id="invCount"></div>
+      </div>
+      <div class="chips" id="invChips"></div>
+      <div id="invGrid"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="tab" id="tab-settings">
+      <h2>Settings</h2>
+      <div class="settings">
+        <div class="group focus-group">
+          <div class="group-title">Focus mode</div>
+          <label class="row"><span>Focus mode<small class="muted block">Very light snow, plows at most every 25 minutes, and nothing that pops up: no storms, train, parade, sleigh, rare snowflakes, cocoa breaks, tips, friend pop-ups or chat bubbles. Mail still arrives quietly in your mailbox, and everything you miss is in "What did I miss?"</small></span> <input type="checkbox" class="switch" id="setFocus"></label>
+        </div>
+        <div class="group">
+          <div class="group-title">Snow</div>
+          <label class="row">Snowfall
+            <select id="setIntensity"><option value="light">Light flurries</option><option value="normal">Steady snow</option><option value="blizzard">Blizzard</option></select></label>
+          <label class="row">Pause snowfall <input type="checkbox" class="switch" id="setPaused"></label>
+          <label class="row">Snow swirls away from your mouse <input type="checkbox" class="switch" id="setCursor"></label>
+          <label class="row">Icicles grow on windows <input type="checkbox" class="switch" id="setIcicles"></label>
+          <label class="row">Surprise snowstorms (rare) <input type="checkbox" class="switch" id="setStorms"></label>
+        </div>
+        <div class="group">
+          <div class="group-title">Snow vehicles</div>
+          <label class="row">Who clears the snow
+            <select id="setVehicles"><option value="mix">Mix it up</option><option value="plow">Snow plow only</option><option value="salt">Salt truck only</option><option value="blower">Snowblower only</option></select></label>
+          <label class="row">Plow automatically when snow gets deep <input type="checkbox" class="switch" id="setAuto"></label>
+          <div class="row col">
+            <div>Plow schedule <span class="muted small">(the plow also comes at these times)</span></div>
+            <div class="times" id="plowTimes"></div>
+            <div class="add-time"><input type="time" id="newTime" value="12:00"><button class="btn small" id="addTime">Add time</button></div>
+          </div>
+        </div>
+        <div class="group">
+          <div class="group-title">Decorations</div>
+          <label class="row">Christmas lights across the top <input type="checkbox" class="switch" id="setLights"></label>
+          <label class="row">Garland on the windows you're using <input type="checkbox" class="switch" id="setGarland"></label>
+          <label class="row">Sky tint strength <input type="range" id="setSky" min="0.3" max="2" step="0.1"></label>
+          <label class="row">Snow globe when I step away <input type="checkbox" class="switch" id="setGlobe"></label>
+          <label class="row">Show it after
+            <select id="setGlobeMin"><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
+          <label class="row">Radio (Spotify remote) <input type="checkbox" class="switch" id="setRadio"></label>
+          <label class="row">Christmas Eve plow parade <input type="checkbox" class="switch" id="setParade"></label>
+          <label class="row">Holiday train every hour <input type="checkbox" class="switch" id="setTrain"></label>
+          <label class="row">Shake the mouse for a flurry <input type="checkbox" class="switch" id="setShake"></label>
+          <label class="row">One-time tips about new things <input type="checkbox" class="switch" id="setTips"></label>
+          <label class="row">Rare snowflakes to catch <input type="checkbox" class="switch" id="setRareFlakes"></label>
+          <label class="row">Frost creeps in from the corners while you're away (fully grown when the snow globe appears) <input type="checkbox" class="switch" id="setCornerFrost"></label>
+        </div>
+        <div class="group">
+          <div class="group-title">Friends</div>
+          <label class="row">Show your lobby by the sign (avatars and chat bubbles) <input type="checkbox" class="switch" id="setShowLobby"></label>
+          <label class="row">Pop-ups when friends unlock something or earn an achievement <input type="checkbox" class="switch" id="setFriendNews"></label>
+        </div>
+        <div class="group" id="radioGroup">
+          <div class="group-title">Spotify radio</div>
+          <div class="radio-status"><span class="dot" id="radioDot"></span><span id="radioStatus">Checking Spotify…</span></div>
+          <div class="radio-btns">
+            <button class="btn primary" id="radioConnect">Connect Spotify</button>
+            <button class="btn" id="radioPrivacy">Open Automation settings</button>
+            <button class="btn" id="radioTest">Test play / pause</button>
+            <button class="btn" id="radioHome">Put the radio back under the sign</button>
+          </div>
+          <div class="muted small" id="radioHelp"></div>
+        </div>
+        <div class="group">
+          <div class="group-title">Breaks</div>
+          <label class="row">Hot cocoa reminder after a long stretch of typing <input type="checkbox" class="switch" id="setCocoa"></label>
+          <label class="row">Remind me after
+            <select id="setCocoaMin"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="50">50 minutes</option><option value="60">1 hour</option><option value="90">1.5 hours</option></select></label>
+          <div class="muted small">A steaming mug appears on the sign. It goes away once you step away for a minute.</div>
+        </div>
+        <div class="group">
+          <div class="group-title">Sounds</div>
+          <label class="row">Sounds <input type="checkbox" class="switch" id="setSounds"></label>
+          <label class="row">Volume <input type="range" id="setVolume" min="0" max="1" step="0.05"></label>
+          <div class="sub-rows" id="soundRows">
+            <label class="row">Wind in snowstorms <input type="checkbox" class="switch" id="setSoundWind"></label>
+            <label class="row">Plow, salt truck and snowblower engines <input type="checkbox" class="switch" id="setSoundEngines"></label>
+            <label class="row">Snow crunches and icicles <input type="checkbox" class="switch" id="setSoundCrunch"></label>
+            <label class="row">Holiday train (chuffing and whistle) <input type="checkbox" class="switch" id="setSoundTrain"></label>
+          </div>
+          <div class="muted small">Present opening, engines, wind, snow and the train. Everything gets quieter while the radio plays music.</div>
+          <div class="row-actions left"><button class="btn small" id="testSound">Play a test sound</button></div>
+        </div>
+        <div class="group">
+          <div class="group-title">App</div>
+          <label class="row">Hide all snow <input type="checkbox" class="switch" id="setHidden"></label>
+          <label class="row">Start Snow Day when I log in <input type="checkbox" class="switch" id="setLogin"></label>
+          <div class="row col">
+            <div>Typing counter</div>
+            <div class="muted small" id="keyStatus"></div>
+            <div class="row-actions left" id="keyActions"></div>
+          </div>
+          <div class="muted small">Shortcuts: <span id="modKey"></span>+O opens this window, <span class="modKey2"></span>+P sends the plow, <span class="modKey2"></span>+S hides the snow.</div>
+          <div class="row col">
+            <div>Sign or radio not responding?</div>
+            <div class="muted small">Refresh redraws the snow and resets the sign and radio. Your presents and progress stay. Quit closes Snow Day completely; open it again from your apps.</div>
+            <div class="row-actions left"><button class="btn small" id="refreshSnow">Refresh the snow</button><button class="btn small danger" id="quitApp">Quit Snow Day</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINTER PASS -->
+    <section class="tab" id="tab-pass">
+      <div class="pass-head">
+        <div>
+          <h2>Winter Pass</h2>
+          <div class="muted" id="passSub"></div>
+        </div>
+        <div class="pass-level"><div class="pass-num" id="passLevel">0</div><div class="muted small" id="passOf">of 99</div></div>
+      </div>
+      <div class="bar pass-bar"><div class="fill" id="passBar"></div></div>
+      <div class="muted small" id="passKeys"></div>
+      <div class="claim-banner" id="claimBanner" hidden>
+        <div class="cb-gift">&#127873;</div>
+        <div class="cb-text"><div class="cb-title" id="claimTitle"></div><div class="muted small">Your rewards wait here until you claim them.</div></div>
+        <button class="btn gold" id="claimAll">Claim all</button>
+      </div>
+      <div class="quests" id="quests" hidden>
+        <div class="q-head"><div class="q-title">Today's quests</div><div class="muted small" id="questNote"></div></div>
+        <div class="q-list" id="questList"></div>
+      </div>
+      <div class="pass-track" id="passTrack"></div>
+    </section>
+
+    <!-- DIAGNOSTICS -->
+    <section class="tab" id="tab-diag">
+      <div class="sec-head">
+        <div><h2>Diagnostics</h2><div class="muted small" id="diagInfo"></div></div>
+        <button class="btn primary" id="diagCopy">Copy report</button>
+      </div>
+      <div class="diag-rows" id="diagRows"></div>
+      <div class="muted small" style="margin:14px 0 6px">If something isn't working, press Copy report and paste it into a message. It has no personal files or typing in it.</div>
+      <details class="diag-log"><summary>Recent log</summary><pre id="diagLog"></pre></details>
+    </section>
+
+    <!-- STATS -->
+    <section class="tab" id="tab-stats">
+      <h2>Snow stats</h2>
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="parade-card">
+        <div>
+          <div class="card-title">Christmas Eve plow parade</div>
+          <div class="muted small" id="paradeNote"></div>
+        </div>
+        <button class="btn" id="paradeBtn">Watch the plow parade</button>
+      </div>
+      <div class="parade-card">
+        <div>
+          <div class="card-title">Holiday train</div>
+          <div class="muted small" id="trainNote"></div>
+        </div>
+        <button class="btn" id="trainBtn">Call the train now</button>
+      </div>
+      <h2 style="margin-top:26px">Achievements <span class="muted small" id="achCount"></span></h2>
+      <div class="ach-grid" id="achGrid"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Case opening overlay -->
+<div class="opening" id="opening" hidden>
+  <div class="reel-wrap">
+    <div class="reel-marker"></div>
+    <div class="reel" id="reel"></div>
+  </div>
+</div>
+
+<!-- Reveal -->
+<div class="reveal" id="reveal" hidden>
+  <div class="rays" id="rays"></div>
+  <div class="reveal-card" id="revealCard">
+    <div class="reveal-rarity" id="revealRarity"></div>
+    <canvas id="revealArt" width="520" height="320"></canvas>
+    <div class="reveal-name" id="revealName"></div>
+    <div class="reveal-sub" id="revealSub"></div>
+    <div class="row-actions center">
+      <button class="btn primary" id="revealEquip">Equip</button>
+      <button class="btn" id="revealAgain">Open another</button>
+      <button class="btn ghost" id="revealClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Welcome -->
+<div class="modal" id="welcome" hidden>
+  <div class="modal-card">
+    <canvas id="welcomeArt" width="560" height="190"></canvas>
+    <h2>Welcome to Snow Day</h2>
+    <ul class="welcome-list">
+      <li><b>Snow piles up</b> along the bottom of your screen and on top of your windows. Snow plows, salt trucks, snowblowers and a kid with a shovel come to clear it.</li>
+      <li><b>The wooden sign</b> in the bottom-left corner of your main screen opens this window. So does the snowflake in your <span id="trayWord">menu bar</span>, or <b><span class="modKey2"></span>+O</b>.</li>
+      <li><b>Type to earn Candy Cane Crowbars:</b> one for every 1,000 key presses. Snow Day only counts presses; it never records what you type.</li>
+      <li><b>A present parachutes onto the sign every 30 minutes.</b> Open it with a crowbar to unlock vehicle paint jobs, wallpapers, sky tints, lights, snowflakes and snowman hats.</li>
+    </ul>
+    <div class="notice" id="welcomePerm" hidden></div>
+    <div class="row-actions center">
+      <button class="btn" id="welcomeAllow" hidden>Allow typing to count</button>
+      <button class="btn primary" id="welcomeGo">Let it snow!</button>
+    </div>
+  </div>
+</div>
+
+<!-- send mail -->
+<div class="modal" id="mailModal" hidden>
+  <div class="modal-card wide">
+    <h2>Send mail</h2>
+    <canvas id="mailArt" width="600" height="150"></canvas>
+    <div class="fr-form">
+      <label>To<select id="mailTo"></select></label>
+    </div>
+    <div class="chips" id="mailKind">
+      <button class="chip active" data-kind="present">&#127873; A present</button>
+      <button class="chip" data-kind="note">&#9993;&#65039; A note</button>
+      <button class="chip" data-kind="item">&#11088; A spare item</button>
+    </div>
+    <div id="mailPresentInfo" class="muted small">They'll open a surprise present. What's inside is picked when they open it.</div>
+    <textarea id="mailText" maxlength="140" rows="2" placeholder="Add a note (optional)"></textarea>
+    <div class="item-pick" id="mailItems" hidden></div>
+    <div class="row-actions"><span class="muted small" id="mailFree"></span><button class="btn ghost" id="mailCancel">Cancel</button><button class="btn primary" id="mailGo">Send</button></div>
+  </div>
+</div>
+<!-- trade -->
+<div class="modal" id="tradeModal" hidden>
+  <div class="modal-card wide">
+    <h2 id="tradeTitle">Trade</h2>
+    <div class="trade-cols">
+      <div><div class="card-title">You give</div><div class="trade-offer" id="tradeMine"></div><div class="muted small">Click items below to add or remove (up to 8).</div><div class="item-pick small" id="tradePick"></div></div>
+      <div><div class="card-title" id="tradeTheirTitle">They give</div><div class="trade-offer" id="tradeTheirs"></div><div class="trade-state" id="tradeTheirState"></div></div>
+    </div>
+    <div class="trade-warn">Trades are final. Check both sides carefully. If anything changes, both of you have to confirm again.</div>
+    <div class="row-actions"><button class="btn ghost" id="tradeCancel">Cancel trade</button><button class="btn gold" id="tradeReady">I'm ready</button></div>
+  </div>
+</div>
+<!-- avatar / company picker -->
+<div class="modal" id="pickModal" hidden>
+  <div class="modal-card wide">
+    <h2 id="pickTitle">Choose</h2>
+    <div class="pick-grid" id="pickGrid"></div>
+    <div class="row-actions"><button class="btn" id="pickClose">Done</button></div>
+  </div>
+</div>
+<!-- report -->
+<div class="modal" id="reportModal" hidden>
+  <div class="modal-card">
+    <h2 id="reportTitle">Report</h2>
+    <div class="chips" id="reportReason"><button class="chip active" data-r="mean">Being mean</button><button class="chip" data-r="spam">Spam</button><button class="chip" data-r="cheating">Cheating</button><button class="chip" data-r="other">Something else</button></div>
+    <textarea id="reportText" maxlength="300" rows="3" placeholder="What happened? (optional)"></textarea>
+    <label class="row"><span>Also block them</span><input type="checkbox" class="switch" id="reportBlock" checked></label>
+    <div class="row-actions"><button class="btn ghost" id="reportCancel">Cancel</button><button class="btn primary" id="reportGo">Send report</button></div>
+  </div>
+</div>
+<!-- a note opened -->
+<div class="modal" id="noteModal" hidden>
+  <div class="modal-card note-card">
+    <canvas id="noteAvatar" width="96" height="96"></canvas>
+    <div class="note-from" id="noteFrom"></div>
+    <div class="note-text" id="noteText"></div>
+    <div class="row-actions center"><button class="btn primary" id="noteClose">Close</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<canvas id="confetti"></canvas>
+
+<script src="items.js"></script>
+<script src="achievements.js"></script>
+<script src="art.js"></script>
+<script src="mpart.js"></script>
+<script src="vehicles.js"></script>
+<script src="gift.js"></script>
+<script src="radioart.js"></script>
+<script src="extras.js"></script>
+<script src="pass.js"></script>
+<script src="sounds.js"></script>
+<script src="hub.js"></script>
+<script src="friends.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Snow Day multiplayer server (Cloudflare Workers + one Durable Object with SQLite)
+name = "snow-day"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "World"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["World"]
+
+[vars]
+# how many new players one internet address can make per day
+REG_LIMIT = "5"

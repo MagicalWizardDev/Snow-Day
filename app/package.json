@@ -1,0 +1,15 @@
+{
+  "name": "snow-day",
+  "productName": "Snow Day",
+  "version": "3.0.0",
+  "description": "Christmas snow that piles up on your screen and windows, with a snow plow to clear it.",
+  "main": "main.js",
+  "author": "Snow Day",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "koffi": "^2.16.4"
+  }
+}

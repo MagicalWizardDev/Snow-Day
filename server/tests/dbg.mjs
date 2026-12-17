@@ -1,0 +1,12 @@
+import { Client } from './client.mjs';
+const URL='ws://127.0.0.1:8787/ws';
+const a = await new Client(URL,'Ann').open(), b = await new Client(URL,'Bob').open();
+await a.register(); await b.register();
+await a.send({t:'inv', owned:['plow-classic'], spares:{}}); await b.send({t:'inv', owned:['sky-pine'], spares:{}});
+await a.send({t:'friend-add', code:b.me.code}); await b.send({t:'friend-accept', id:a.me.id});
+const ts = await a.send({t:'trade-start', with:b.me.id}); console.log('start', ts);
+console.log('a set', await a.send({t:'trade-set', id:ts.id, items:['plow-classic']}));
+console.log('b set', await b.send({t:'trade-set', id:ts.id, items:['sky-pine']}));
+await new Promise(r=>setTimeout(r,300));
+console.log(a.inbox.filter(m=>m.t==='trade').map(m=>JSON.stringify([m.trade.aItems,m.trade.bItems,m.trade.ver])));
+process.exit(0);

@@ -1,0 +1,14 @@
+{
+  "name": "snow-day-build",
+  "private": true,
+  "description": "Builds Snow Day for Mac and Windows",
+  "scripts": {
+    "start": "cd app && npm install && npx electron .",
+    "build:mac": "cd app && npm install && cd .. && electron-packager app \"Snow Day\" --platform=darwin --arch=arm64 --out=dist --icon=build/icon.icns --extend-info=build/extra.plist --app-bundle-id=com.snowday.app --asar=false --overwrite",
+    "build:win": "cd app && npm install && cd .. && electron-packager app \"Snow Day\" --platform=win32 --arch=x64 --out=dist --icon=build/icon.ico --asar=false --overwrite"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^39.8.10"
+  }
+}

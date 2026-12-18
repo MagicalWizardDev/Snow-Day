@@ -1060,6 +1060,81 @@
     };
     return (x, y, oct) => { let s = 0, amp = 0.5, f = 1, tot = 0; for (let o = 0; o < (oct || 4); o++) { s += n2(x * f, y * f) * amp; tot += amp; amp *= 0.5; f *= 2.03; } return s / tot; };
   }
+  // the frost texture: milky haze + feathery fern crystals. full = a whole window (all four edges), not one corner
+  function paintFrostTexture(g, ew, eh, S, q, nz, r, full) {
+    // milky haze with a fine grain, thickest right at the window edges
+    const hw = Math.ceil(ew / 2), hh = Math.ceil(eh / 2);
+    const hz = document.createElement('canvas'); hz.width = hw; hz.height = hh;
+    const hg = hz.getContext('2d'), img = hg.createImageData(hw, hh), d = img.data;
+    for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) {
+      const X = x * 2, Y = y * 2, edge = Math.exp(-(full ? Math.min(X, Y, ew - X, eh - Y) : Math.min(X, Y)) / (S * 0.06));
+      let a = 0.26 + 0.24 * nz(X / 24, Y / 24, 4) + 0.1 * nz(X / 5 + 90, Y / 5, 2) + 0.14 * edge;
+      a = Math.max(0, Math.min(0.85, a));
+      const o = (y * hw + x) * 4;
+      const cool = 0.55 + 0.45 * nz(X / 60 + 7, Y / 60, 2);      // blue-gray in the thicker parts, so it shows on white windows too
+      d[o] = 236 - 44 * cool; d[o + 1] = 245 - 28 * cool; d[o + 2] = 255 - 8 * cool; d[o + 3] = a * 255;
+    }
+    hg.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(hz, 0, 0, ew * q, eh * q);
+    g.scale(q, q);
+    // fern frost: a stem that wanders a little, lined with short barbs at about 60 degrees that
+    // shrink toward the tip (a feather), sometimes forking into a second stem
+    const segs = [[], [], [], []];
+    const CAP = [S * 0.012, S * 0.05, S * 0.05, S * 1];
+    const fern = (x, y, ang, len, depth) => {
+      let px = x, py = y, a = ang, gone = 0;
+      const step = depth >= 2 ? 2.4 : 1.6, gap = depth >= 2 ? 3.2 : 2.1;
+      let nextBarb = gap * (0.5 + r()), nextFork = depth === 3 ? len * (0.25 + r() * 0.35) : Infinity, side = r() < 0.5 ? 1 : -1;
+      while (gone < len) {
+        a += (r() - 0.5) * (depth >= 2 ? 0.07 : 0.03);
+        const nx = px + Math.cos(a) * step, ny = py + Math.sin(a) * step;
+        segs[depth].push(px, py, nx, ny);
+        px = nx; py = ny; gone += step;
+        if (depth > 0 && gone >= nextBarb) {
+          const left = len - gone;
+          const bl = Math.min(CAP[depth - 1 < 1 ? 0 : 1], left * 0.5) * (0.65 + r() * 0.45);
+          const sub = depth >= 2 ? 1 : 0;
+          if (bl > 1.5) { fern(px, py, a + 1.05 + (r() - 0.5) * 0.12, bl, sub); fern(px, py, a - 1.05 + (r() - 0.5) * 0.12, bl * (0.8 + r() * 0.35), sub); }
+          nextBarb = gone + gap * (0.8 + r() * 0.5);
+        }
+        if (gone >= nextFork) { fern(px, py, a + side * (0.45 + r() * 0.3), (len - gone) * (0.55 + r() * 0.3), 2); side = -side; nextFork = gone + len * (0.3 + r() * 0.3); }
+      }
+    };
+    if (!full) {
+      for (let x = 6; x < ew; x += 14 + r() * 18) fern(x, r() * 3, Math.PI / 2 + (r() - 0.5) * 0.9, S * (0.18 + 0.38 * r()) * (1.15 - 0.45 * x / ew), 3);
+      for (let y = 6; y < eh; y += 14 + r() * 18) fern(r() * 3, y, (r() - 0.5) * 0.9, S * (0.18 + 0.38 * r()) * (1.15 - 0.45 * y / eh), 3);
+      for (let i = 0; i < 3; i++) fern(r() * 5, r() * 5, 0.45 + i * 0.33 + (r() - 0.5) * 0.15, S * (0.22 + 0.12 * r()), 3);
+    } else {
+      // the whole window: feathers in from all four edges, and more scattered over the glass
+      const fl = () => S * (0.18 + 0.38 * r());
+      for (let x = 6; x < ew; x += 14 + r() * 18) { fern(x, r() * 3, Math.PI / 2 + (r() - 0.5) * 0.9, fl(), 3); fern(x, eh - r() * 3, -Math.PI / 2 + (r() - 0.5) * 0.9, fl(), 3); }
+      for (let y = 6; y < eh; y += 14 + r() * 18) { fern(r() * 3, y, (r() - 0.5) * 0.9, fl(), 3); fern(ew - r() * 3, y, Math.PI + (r() - 0.5) * 0.9, fl(), 3); }
+      const n = Math.round(ew * eh / (S * S) * 9);
+      for (let i = 0; i < n; i++) fern(r() * ew, r() * eh, r() * TAU, S * (0.12 + 0.3 * r()), 3);
+    }
+    const stroke = (list, w, a, col) => {
+      g.lineWidth = w; g.strokeStyle = `rgba(${col || '255,255,255'},${a})`;
+      g.beginPath();
+      for (let i = 0; i < list.length; i += 4) { g.moveTo(list[i], list[i + 1]); g.lineTo(list[i + 2], list[i + 3]); }
+      g.stroke();
+    };
+    g.lineCap = 'round';
+    // a faint blue edge under every crystal, so the frost reads like etched ice on white windows
+    g.save(); g.filter = 'blur(0.9px)'; g.translate(0.5, 0.7);
+    stroke(segs[3], 2.6, 0.42, '62,104,156'); stroke(segs[2], 2.2, 0.36, '62,104,156'); stroke(segs[1], 1.6, 0.3, '62,104,156'); stroke(segs[0], 1.2, 0.22, '62,104,156');
+    g.restore();
+    // a soft glow, then the crisp crystal lines
+    g.save(); g.filter = 'blur(1.6px)';
+    stroke(segs[3], 3.2, 0.2); stroke(segs[2], 2.6, 0.16); stroke(segs[1], 2, 0.1);
+    g.restore();
+    stroke(segs[3], 1.2, 0.7); stroke(segs[2], 1, 0.6); stroke(segs[1], 0.7, 0.5); stroke(segs[0], 0.5, 0.38);
+    // glints
+    for (let i = 0, gn = full ? Math.round(160 * ew * eh / (S * S * 3.6)) : 160; i < gn; i++) {
+      const x = full ? r() * ew : Math.pow(r(), 1.3) * ew * 0.85, y = full ? r() * eh : Math.pow(r(), 1.3) * eh * 0.8;
+      g.fillStyle = `rgba(255,255,255,${0.45 + r() * 0.5})`; g.beginPath(); g.arc(x, y, 0.4 + r() * 0.8, 0, TAU); g.fill();
+    }
+  }
   const FROST_EXT = { w: 1.7, h: 2.1 };     // in corner sizes
   const frostLayers = new Map();
   function frostLayer(S, q, side) {
@@ -1083,71 +1158,7 @@
       field[j * fw + i] = A;
     }
     // the texture
-    const tex = mk(Math.round(ew * q), Math.round(eh * q), (g) => {
-      // milky haze with a fine grain, thickest right at the window edges
-      const hw = Math.ceil(ew / 2), hh = Math.ceil(eh / 2);
-      const hz = document.createElement('canvas'); hz.width = hw; hz.height = hh;
-      const hg = hz.getContext('2d'), img = hg.createImageData(hw, hh), d = img.data;
-      for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++) {
-        const X = x * 2, Y = y * 2, edge = Math.exp(-Math.min(X, Y) / (S * 0.06));
-        let a = 0.26 + 0.24 * nz(X / 24, Y / 24, 4) + 0.1 * nz(X / 5 + 90, Y / 5, 2) + 0.14 * edge;
-        a = Math.max(0, Math.min(0.85, a));
-        const o = (y * hw + x) * 4;
-        const cool = 0.55 + 0.45 * nz(X / 60 + 7, Y / 60, 2);      // blue-gray in the thicker parts, so it shows on white windows too
-        d[o] = 236 - 44 * cool; d[o + 1] = 245 - 28 * cool; d[o + 2] = 255 - 8 * cool; d[o + 3] = a * 255;
-      }
-      hg.putImageData(img, 0, 0);
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(hz, 0, 0, ew * q, eh * q);
-      g.scale(q, q);
-      // fern frost: a stem that wanders a little, lined with short barbs at about 60 degrees that
-      // shrink toward the tip (a feather), sometimes forking into a second stem
-      const segs = [[], [], [], []];
-      const CAP = [S * 0.012, S * 0.05, S * 0.05, S * 1];
-      const fern = (x, y, ang, len, depth) => {
-        let px = x, py = y, a = ang, gone = 0;
-        const step = depth >= 2 ? 2.4 : 1.6, gap = depth >= 2 ? 3.2 : 2.1;
-        let nextBarb = gap * (0.5 + r()), nextFork = depth === 3 ? len * (0.25 + r() * 0.35) : Infinity, side = r() < 0.5 ? 1 : -1;
-        while (gone < len) {
-          a += (r() - 0.5) * (depth >= 2 ? 0.07 : 0.03);
-          const nx = px + Math.cos(a) * step, ny = py + Math.sin(a) * step;
-          segs[depth].push(px, py, nx, ny);
-          px = nx; py = ny; gone += step;
-          if (depth > 0 && gone >= nextBarb) {
-            const left = len - gone;
-            const bl = Math.min(CAP[depth - 1 < 1 ? 0 : 1], left * 0.5) * (0.65 + r() * 0.45);
-            const sub = depth >= 2 ? 1 : 0;
-            if (bl > 1.5) { fern(px, py, a + 1.05 + (r() - 0.5) * 0.12, bl, sub); fern(px, py, a - 1.05 + (r() - 0.5) * 0.12, bl * (0.8 + r() * 0.35), sub); }
-            nextBarb = gone + gap * (0.8 + r() * 0.5);
-          }
-          if (gone >= nextFork) { fern(px, py, a + side * (0.45 + r() * 0.3), (len - gone) * (0.55 + r() * 0.3), 2); side = -side; nextFork = gone + len * (0.3 + r() * 0.3); }
-        }
-      };
-      for (let x = 6; x < ew; x += 14 + r() * 18) fern(x, r() * 3, Math.PI / 2 + (r() - 0.5) * 0.9, S * (0.18 + 0.38 * r()) * (1.15 - 0.45 * x / ew), 3);
-      for (let y = 6; y < eh; y += 14 + r() * 18) fern(r() * 3, y, (r() - 0.5) * 0.9, S * (0.18 + 0.38 * r()) * (1.15 - 0.45 * y / eh), 3);
-      for (let i = 0; i < 3; i++) fern(r() * 5, r() * 5, 0.45 + i * 0.33 + (r() - 0.5) * 0.15, S * (0.22 + 0.12 * r()), 3);
-      const stroke = (list, w, a, col) => {
-        g.lineWidth = w; g.strokeStyle = `rgba(${col || '255,255,255'},${a})`;
-        g.beginPath();
-        for (let i = 0; i < list.length; i += 4) { g.moveTo(list[i], list[i + 1]); g.lineTo(list[i + 2], list[i + 3]); }
-        g.stroke();
-      };
-      g.lineCap = 'round';
-      // a faint blue edge under every crystal, so the frost reads like etched ice on white windows
-      g.save(); g.filter = 'blur(0.9px)'; g.translate(0.5, 0.7);
-      stroke(segs[3], 2.6, 0.42, '62,104,156'); stroke(segs[2], 2.2, 0.36, '62,104,156'); stroke(segs[1], 1.6, 0.3, '62,104,156'); stroke(segs[0], 1.2, 0.22, '62,104,156');
-      g.restore();
-      // a soft glow, then the crisp crystal lines
-      g.save(); g.filter = 'blur(1.6px)';
-      stroke(segs[3], 3.2, 0.2); stroke(segs[2], 2.6, 0.16); stroke(segs[1], 2, 0.1);
-      g.restore();
-      stroke(segs[3], 1.2, 0.7); stroke(segs[2], 1, 0.6); stroke(segs[1], 0.7, 0.5); stroke(segs[0], 0.5, 0.38);
-      // glints
-      for (let i = 0; i < 160; i++) {
-        const x = Math.pow(r(), 1.3) * ew * 0.85, y = Math.pow(r(), 1.3) * eh * 0.8;
-        g.fillStyle = `rgba(255,255,255,${0.45 + r() * 0.5})`; g.beginPath(); g.arc(x, y, 0.4 + r() * 0.8, 0, TAU); g.fill();
-      }
-    });
+    const tex = mk(Math.round(ew * q), Math.round(eh * q), (g) => paintFrostTexture(g, ew, eh, S, q, nz, r, false));
     const comp = document.createElement('canvas'); comp.width = tex.width; comp.height = tex.height;
     const mask = document.createElement('canvas'); mask.width = fw; mask.height = fh;
     const L = { ew, eh, fw, fh, cell, field, tex, comp, mask, maskImg: mask.getContext('2d').createImageData(fw, fh), T: null };
@@ -1179,11 +1190,79 @@
     return L.comp;
   }
   // grow: 1 = normal, up to 1.6 when idle a long time
-  function drawFrost(ctx, W, H, style, grow, a, q) {
+  // close (0..1): once the snow globe is up, the frost keeps creeping in from every edge until it
+  // rings the globe. Its density never goes past the corner frost's, so the tint stays the same.
+  function globeRing(W, H) {
+    const R = Math.min(W, H) * 0.27, gx = W / 2, gy = H * 0.46 + R * 0.14;     // centre of the globe and its base
+    const rc = R * 1.32, far = Math.max(Math.hypot(gx, gy), Math.hypot(W - gx, gy), Math.hypot(gx, H - gy), Math.hypot(W - gx, H - gy));
+    return { gx, gy, rc, far };
+  }
+  let fullFrost = null;
+  function frostFull(W, H, q) {
+    const key = W + 'x' + H + '@' + q;
+    if (fullFrost && fullFrost.key === key) return fullFrost;
+    const S = cornerSize(W, H), seed = 4242;
+    const nz = valueNoise(seed), r = rng(seed + 5);
+    const cell = 6, fw = Math.ceil(W / cell) + 1, fh = Math.ceil(H / cell) + 1;
+    const ring = new Float32Array(fw * fh), G = globeRing(W, H);
+    for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) {
+      const x = i * cell, y = j * cell;
+      const u = (Math.hypot(x - G.gx, y - G.gy) - G.rc) / (G.far - G.rc);     // 1 at the far corners, 0 on the ring
+      // ragged, like the corner frost's edge (but always clear of the globe itself)
+      const wob = 0.09 * (nz(x / 75, y / 75, 4) - 0.5) + 0.05 * (nz(x / 30 + 17, y / 30, 3) - 0.5) + 0.035 * (nz(x / 11 + 40, y / 11, 2) - 0.5);
+      ring[j * fw + i] = u < 0 ? 9 : 1 - u + wob;
+    }
+    const q2 = Math.max(1, Math.min(2, q || 1));
+    const tex = mk(Math.round(W * q2), Math.round(H * q2), (g) => paintFrostTexture(g, W, H, S, q2, nz, r, true));
+    const comp = document.createElement('canvas'); comp.width = tex.width; comp.height = tex.height;
+    const mask = document.createElement('canvas'); mask.width = fw; mask.height = fh;
+    fullFrost = { key, W, H, fw, fh, cell, ring, tex, comp, mask, maskImg: mask.getContext('2d').createImageData(fw, fh), T: null, C: null };
+    return fullFrost;
+  }
+  function frostFullAt(F, T, C, Lc, S) {
+    if (F.T != null && Math.abs(F.T - T) < 0.003 && Math.abs(F.C - C) < 0.003) return F.comp;
+    const now = performance.now();
+    if (F.T != null && now - (F.at || 0) < 70) return F.comp;
+    F.T = T; F.C = C; F.at = now;
+    const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const d = F.maskImg.data, cell = F.cell, Cc = C * 1.02;
+    for (let j = 0; j < F.fh; j++) for (let i = 0; i < F.fw; i++) {
+      const x = i * cell, y = j * cell;
+      // the corner frost, exactly as it is drawn on its own
+      let m = 0;
+      for (const L of Lc) {
+        const lx = L.side ? F.W - x : x;
+        if (lx < 0 || lx >= L.ew || y >= L.eh) continue;
+        const A = L.field[Math.min(L.fh - 1, Math.round(y / L.cell)) * L.fw + Math.min(L.fw - 1, Math.round(lx / L.cell))];
+        m = Math.max(m, ss(T, T - 0.08, A) * (0.6 + 0.4 * ss(T - 0.1, T - 0.6, A)));
+      }
+      // the new frost closing in on the globe: same density rule, so it looks the same
+      const A2 = F.ring[j * F.fw + i];
+      if (A2 < 9) m = Math.max(m, ss(Cc, Cc - 0.06, A2) * (0.6 + 0.4 * ss(Cc - 0.08, Cc - 0.4, A2)));
+      d[(j * F.fw + i) * 4 + 3] = m * 255;
+    }
+    F.mask.getContext('2d').putImageData(F.maskImg, 0, 0);
+    const g = F.comp.getContext('2d');
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, F.comp.width, F.comp.height);
+    g.drawImage(F.tex, 0, 0);
+    g.globalCompositeOperation = 'destination-in';
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(F.mask, 0, 0, F.fw * cell * F.comp.width / F.W, F.fh * cell * F.comp.height / F.H);
+    g.globalCompositeOperation = 'source-over';
+    return F.comp;
+  }
+  function drawFrost(ctx, W, H, style, grow, a, q, close) {
     const S = cornerSize(W, H);
     const g01 = Math.max(0, Math.min(1, ((grow || 1) - 1) / 0.6));
     const base = style === 'frost' ? 0.62 : -0.15, top = style === 'frost' ? 1.25 : 0.85;
     const T = base + (top - base) * g01;
+    if (close > 0.002) {
+      const Lc = [0, 1].map((side) => { const L = frostLayer(S, q, side); L.side = side; return L; });
+      const F = frostFull(W, H, q), img = frostFullAt(F, T, close, Lc, S);
+      ctx.save(); ctx.globalAlpha = a; ctx.drawImage(img, 0, 0, W, H); ctx.restore();
+      return;
+    }
     if (T <= 0.03) return;
     for (const side of [0, 1]) {
       const L = frostLayer(S, q, side), img = frostAt(L, T);
@@ -1460,10 +1539,10 @@
       for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(255,255,255,${0.5 + r() * 0.5})`; g.beginPath(); g.arc(r() * S * 0.5, r() * S * 0.5, 0.6 + r() * 1.4, 0, TAU); g.fill(); }
     }
   }
-  function drawCorners(ctx, W, H, style, t, k, grow) {
+  function drawCorners(ctx, W, H, style, t, k, grow, close) {
     const q = (ctx.getTransform ? ctx.getTransform().a : 1) || 1;
     const a = Math.max(0.35, Math.min(1, k == null ? 1 : k));
-    drawFrost(ctx, W, H, style, grow, a, q);        // frost spreads in from the edges while you're away
+    drawFrost(ctx, W, H, style, grow, a, q, close);        // frost spreads in from the edges while you're away
     const S = cornerSize(W, H);
     if (style !== 'frost') {
       const piece = cornerPiece(style, S, q);
@@ -1489,11 +1568,11 @@
 
   // ---------- sky tint ----------
   let skyStars = null, skyKey = '';
-  function drawCornerFrame(ctx, W, H, d, t, k, grow) { if (d && d.corners) drawCorners(ctx, W, H, d.corners, t, k == null ? 1 : k, grow); else drawIdleFrost(ctx, W, H, grow); }
+  function drawCornerFrame(ctx, W, H, d, t, k, grow, close) { if (d && d.corners) drawCorners(ctx, W, H, d.corners, t, k == null ? 1 : k, grow, close); else drawIdleFrost(ctx, W, H, grow, close); }
   // frost creeping in while you're away: a normal feature, whatever sky tint you have (corner tints draw it themselves)
-  function drawIdleFrost(ctx, W, H, grow) {
-    if (!grow || grow <= 1.001) return;
-    drawFrost(ctx, W, H, 'none', grow, 1, (ctx.getTransform ? ctx.getTransform().a : 1) || 1);
+  function drawIdleFrost(ctx, W, H, grow, close) {
+    if ((!grow || grow <= 1.001) && !(close > 0.002)) return;
+    drawFrost(ctx, W, H, 'none', grow, 1, (ctx.getTransform ? ctx.getTransform().a : 1) || 1, close);
   }
   function drawSky(ctx, W, H, d, t, k, grow) {
     if (!d || d.kind === 'none') return;
@@ -2313,7 +2392,7 @@
 
   root.SnowArt = {
     rng, fills, drawPlow, drawSalt, drawBlower, BLOWER_TIP, drawKid, drawSnowman, drawHat,
-    SIGN, drawSign, drawPresent, drawParachute, PRESENT_STYLES, drawLights, drawGarland, drawSky, drawCornerFrame, drawIdleFrost, icicleShape, drawIcicleShape, drawSleigh, drawSnowGlobe,
+    SIGN, drawSign, drawPresent, drawParachute, PRESENT_STYLES, drawLights, drawGarland, drawSky, drawCornerFrame, drawIdleFrost, prepFrostFull: (W, H, q) => frostFull(W, H, q), icicleShape, drawIcicleShape, drawSleigh, drawSnowGlobe,
     paintWallpaper, makeFlakeAtlas, flakeLook, drawItemPreview, star, LIGHT_COLORS,
   };
 })(typeof window !== 'undefined' ? window : this);

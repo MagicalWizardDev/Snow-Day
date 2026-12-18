@@ -8,8 +8,8 @@ Cozy snow for your desktop, on Mac and Windows. Snow falls over your windows whi
 
 Get the latest version from the **[Releases page](../../releases/latest)**:
 
-- **Mac** (Apple Silicon: M1, M2, M3, M4): `Snow-Day-3.0-Mac.zip`
-- **Windows** 10 and 11: `Snow-Day-3.0-Windows.zip`
+- **Mac** (Apple Silicon: M1, M2, M3, M4): `Snow-Day-3.1-Mac.zip`
+- **Windows** 10 and 11: `Snow-Day-3.1-Windows.zip`
 
 Each download has a `READ ME FIRST.txt` with the install steps.
 

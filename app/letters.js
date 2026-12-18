@@ -43,6 +43,18 @@
       ],
     },
     {
+      id: 'notes-3.1',
+      when: 'update', version: '3.1.0',
+      title: 'Snow Day 3.1: Snow Days and ice storms',
+      from: 'The Snow Day team',
+      body: [
+        '\u2022 Snow Day announcements: Snow Day FM sometimes announces that school\u2019s out. Fat fluffy flakes fall and your typing counts double toward crowbars and the Winter Pass for 10 minutes.',
+        '\u2022 Ice storms: freezing rain glazes the snow and icicles grow fast. Click an icicle to crack it off for a little crowbar progress, then watch the salt trucks clear the ice.',
+        '\u2022 While you\u2019re away, the frost keeps creeping in until it frames the snow globe.',
+        '\u2022 Three new achievements to find.',
+      ],
+    },
+    {
       id: 'xmas-eve-2026',
       from_date: '2026-12-24', to_date: '2026-12-25',
       title: 'Merry Christmas Eve!',

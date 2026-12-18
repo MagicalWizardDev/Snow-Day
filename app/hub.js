@@ -239,6 +239,7 @@
     $('#navHome').textContent = homeN || '';
     renderMissed();
     renderLetters();
+    renderSnowDay();
     if (window.Friends) window.Friends.render();
     if (S.pass) {
       const ready = (S.pass.ready || []).length;
@@ -1092,6 +1093,14 @@
     show(tab);
     if (tab !== 'welcome' && S && !S.progress.welcomed) openWelcome();
   })();
+
+  // ---------- a Snow Day announcement: banner with the time left ----------
+  function renderSnowDay() {
+    const until = (S && S.snowDayUntil) || 0, left = Math.ceil((until - Date.now()) / 1000);
+    $('#snowDayBanner').hidden = !(left > 0);
+    if (left > 0) $('#snowDayLeft').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`;
+  }
+  setInterval(() => { if (S) renderSnowDay(); }, 1000);
 
   // ---------- letters (update notes and news from your mail truck) ----------
   function ago(at) { const m = Math.round((Date.now() - at) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }

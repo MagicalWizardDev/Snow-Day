@@ -70,6 +70,13 @@
   let groundVeh = null, ledgeVeh = null, forcePlow = false, pendingReturn = null;
   let snowman = null;
   let storm = null;
+  // 3.1 events: a Snow Day announcement (big fluffy flakes, typing counts double) and an ice storm
+  let snowDay = null;                 // { until: epoch ms }
+  let ice = null;                     // { elapsed, duration }: freezing rain falling
+  let glazeGround = 0, glazeLedge = 0, glazeClearX = -1, iceAfter = 0;   // the icy shine left behind
+  let rain = [], groundThaw = false;     // groundThaw: no salt trucks came (other screens, or a parade in the way), so it melts
+  const snowDayOn = () => !!(snowDay && Date.now() < snowDay.until);
+  function iceLevel() { if (!ice) return 0; const e = ice.elapsed, d = ice.duration; return clamp(Math.min(e / 10, (d - e) / 15), 0, 1); }
   let wind = 0, windTarget = 0, windTimer = 0, checkTimer = 0, snowmanTimer = 3, t = 0;
   let sparkles = [];
   let cursor = null, cursorPrev = null;
@@ -111,11 +118,12 @@
 
   // ---------------- flakes ----------------
   function newFlake(anywhere) {
-    const r = 0.7 + Math.pow(Math.random(), 2.2) * 2.8;
+    const fluff = snowDayOn() && Math.random() < 0.5;      // a Snow Day: big, slow, fluffy flakes
+    const r = fluff ? rand(3.2, 5.6) : 0.7 + Math.pow(Math.random(), 2.2) * 2.8;
     return {
       x: rand(-60, W + 60), y: anywhere ? rand(-20, H) : rand(-40, -6), r,
-      vy: 20 + r * 14 + rand(0, 10), vx: 0,
-      ph: rand(0, Math.PI * 2), sw: rand(6, 26), fr: rand(0.5, 1.6),
+      vy: fluff ? 14 + r * 5 + rand(0, 6) : 20 + r * 14 + rand(0, 10), vx: 0,
+      ph: rand(0, Math.PI * 2), sw: fluff ? rand(18, 40) : rand(6, 26), fr: fluff ? rand(0.3, 0.8) : rand(0.5, 1.6),
       rot: rand(0, 6.28), spin: rand(-1, 1),
       front: Math.random() < 0.6,
       look: A.flakeLook((loadout.flakes || {}).style, r),
@@ -128,7 +136,7 @@
   }
   function targetFlakes() {
     const rate = snowRate();
-    return Math.round(((rate.density * W * H) / 1e6) * (1 + stormLevel() * 2.4));
+    return Math.round(((rate.density * W * H) / 1e6) * (1 + stormLevel() * 2.4) * (1 - 0.65 * iceLevel()) * (snowDayOn() ? 1.25 : 1));
   }
 
   // ---------------- snow surfaces ----------------
@@ -248,12 +256,89 @@
     }
   }
 
+  // ---------------- ice storm (3.1): freezing rain, a glaze on the snow, then the salt trucks ----------------
+  function updateIce(dt) {
+    const lv = iceLevel();
+    if (ice) {
+      ice.elapsed += dt;
+      glazeGround = Math.min(1, glazeGround + dt * lv / 25);
+      glazeLedge = Math.min(1, glazeLedge + dt * lv / 25);
+      if (ice.elapsed >= ice.duration) { ice = null; iceAfter = 0; startConvoy(); }
+    } else if (glazeLedge > 0 || glazeGround > 0) {
+      iceAfter += dt;
+      if (iceAfter > 45) glazeLedge = Math.max(0, glazeLedge - dt / 60);     // the windows thaw slowly on their own
+      if (groundThaw && iceAfter > 20) glazeGround = Math.max(0, glazeGround - dt / 40);
+    }
+    // the salt trucks clear the ground glaze as they pass
+    if (parade && parade.convoy) glazeClearX = Math.max(glazeClearX, parade.lead - 20);
+    if (glazeClearX >= 0 && !(parade && parade.convoy)) { glazeGround = 0; glazeClearX = -1; }
+    // freezing rain: fast, thin streaks that slant with the wind
+    const want = settings.paused ? 0 : Math.round(W * H / 1e6 * 260 * lv);
+    for (let i = 0; i < Math.min(want - rain.length, Math.ceil(want / 20)); i++) rain.push({ x: rand(-80, W + 80), y: rand(-H * 0.2, -10), vy: rand(780, 980), len: rand(10, 18) });
+    for (let i = rain.length - 1; i >= 0; i--) {
+      const r = rain[i];
+      r.y += r.vy * dt; r.x += (wind * 2 + 60) * dt;
+      const gy = H - (ground[clamp(Math.floor(r.x / BIN), 0, ground.length - 1)] || 0);
+      if (r.y > gy) {
+        if (Math.random() < 0.18) fx.push({ k: 'spark', x: r.x, y: gy - 1, vx: rand(-40, 40), vy: -rand(30, 90), g: 600, life: 0, max: rand(0.15, 0.3), s: rand(1.2, 2), c: [210, 235, 255] });
+        if (rain.length > want) rain.splice(i, 1); else { r.x = rand(-80, W + 80); r.y = rand(-60, -10); }
+      }
+    }
+  }
+  function drawRain() {
+    if (!rain.length) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(205,228,255,0.55)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    const sx = (wind * 2 + 60) / 900;
+    ctx.beginPath();
+    for (const r of rain) { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - sx * r.len, r.y - r.len); }
+    ctx.stroke();
+    ctx.restore();
+  }
+  // an icy glaze over the snow just drawn (its path is still current): glassy blue shine and a bright rim
+  function glazeCurrent(base, depth, g, down) {
+    if (g <= 0.01) return;
+    const gr = down ? ctx.createLinearGradient(0, base, 0, base + depth) : ctx.createLinearGradient(0, base - depth, 0, base);
+    gr.addColorStop(0, `rgba(190,225,255,${0.5 * g})`); gr.addColorStop(0.5, `rgba(160,205,250,${0.28 * g})`); gr.addColorStop(1, `rgba(140,190,240,${0.12 * g})`);
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = `rgba(240,250,255,${0.85 * g})`; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  function startConvoy() {
+    if (!primary || parade) { groundThaw = true; return; }
+    const pal = { ...(loadout.salt || {}), decor: ['lights'] };
+    const list = [0, 1, 2].map(() => ({ type: 'salt', pal }));
+    let off = 0;
+    for (const v of list) { v.off = off; off += (VEH.salt ? VEH.salt.len : 120) + 60; }
+    parade = { list, lead: -40, speed: 150, step: 0, spin: 0, end: off, convoy: true };
+    groundVeh = null;
+    glazeClearX = 0;
+  }
+  // crack an icicle off (ice storm only): it falls and shatters, and you get a little crowbar progress
+  function icicleAt(p) {
+    if (!p || !(ice || glazeLedge > 0.05)) return null;
+    for (const L of ledgeArr) for (const ic of L.icicles) {
+      if (!L.vis[ic.c] || ic.len < 5) continue;
+      const x = L.x0 + ic.c * BIN + BIN / 2, y = iceTop(L, ic.c);
+      if (Math.abs(p.x - x) <= Math.max(6, ic.w * 0.8) && p.y >= y - 3 && p.y <= y + ic.len + 3) return { L, ic, x, y };
+    }
+    return null;
+  }
+  function crackIcicle(h) {
+    const { L, ic, x, y } = h;
+    const keep = Math.min(ic.len * 0.2, 3);
+    if (SS) SS.iceSnap(clamp(x / W, 0, 1), ic.len);
+    fallingIce.push({ x, y: y + keep, len: ic.len - keep, w: ic.w * 0.8, vy: 40, vx: rand(-20, 20), rot: 0, vr: rand(-2, 2), L, sh: ic.sh });
+    for (let k = 0; k < 10; k++) fx.push({ k: 'spark', x: x + rand(-3, 3), y: y + keep, vx: rand(-90, 90), vy: -rand(30, 140), g: 600, life: 0, max: rand(0.3, 0.6), s: rand(2, 3.5), c: [215, 240, 255] });
+    Object.assign(ic, newIcicle(ic.c), { len: keep, sh: ic.sh, sprite: null });
+    bridge.send('icicle-crack');
+  }
+
   // ---------------- icicles (#16) ----------------
   // lengths range from little nubs to big daggers (most are small); past SNAP_LEN they eventually break off
   const SNAP_LEN = 34;
   let fallingIce = [];
   function newIcicle(c) {
-    const max = 4 + Math.pow(Math.random(), 1.7) * 52;
+    const max = ice ? 10 + Math.pow(Math.random(), 1.3) * 46 : 4 + Math.pow(Math.random(), 1.7) * 52;
     return { c, len: 0.6, max, w: clamp(2.2 + max * 0.15, 2.5, 10), rate: max / rand(70, 160), drip: rand(3, 9), hold: rand(3, 12), sh: A.icicleShape(Math.floor(Math.random() * 1e9)) };
   }
   function updateFallingIce(dt) {
@@ -302,20 +387,21 @@
   }
   function updateIcicles(L, dt) {
     if (!settings.icicles) { L.icicles.length = 0; return; }
-    L.iceTimer -= dt;
+    const iceK = 1 + 4 * iceLevel();      // freezing rain: icicles sprout and grow fast
+    L.iceTimer -= dt * iceK;
     if (L.iceTimer <= 0) {
       L.iceTimer = rand(2, 4);
-      const maxIce = Math.floor((L.w) / 45);
+      const maxIce = Math.floor((L.w) / (ice ? 28 : 45));
       if (L.icicles.length < maxIce && Math.random() < 0.5) {
         const c = Math.floor(Math.random() * L.n);
-        if (L.vis[c] && L.d[c] > 6 && !L.icicles.some((ic) => Math.abs(ic.c - c) < 5)) {
+        if (L.vis[c] && L.d[c] > (ice ? 2 : 6) && !L.icicles.some((ic) => Math.abs(ic.c - c) < 5)) {
           L.icicles.push(newIcicle(c));
         }
       }
     }
     for (let i = L.icicles.length - 1; i >= 0; i--) {
       const ic = L.icicles[i];
-      if (L.d[ic.c] > 3) ic.len = Math.min(ic.max, ic.len + ic.rate * dt);
+      if (L.d[ic.c] > 3 || (ice && L.d[ic.c] > 1)) ic.len = Math.min(ic.max, ic.len + ic.rate * dt * iceK);
       else ic.len -= 0.25 * dt;
       if (ic.len <= 0.2) { L.icicles.splice(i, 1); continue; }
       // the really long ones get too heavy: they hang for a bit, then snap off and fall
@@ -633,6 +719,8 @@
     const rate = snowRate();
     const sl = stormLevel();
     if (storm) { storm.elapsed += dt; if (storm.elapsed >= storm.duration) { storm = null; stormEndedAt = simT; } }
+    updateIce(dt);
+    if (snowDay && !snowDayOn()) snowDay = null;
 
     windTimer -= dt;
     if (windTimer <= 0) {
@@ -889,11 +977,11 @@
         let maxD = 0;
         for (let c = s; c <= e; c++) if (L.d[c] > maxD) maxD = L.d[c];
         if (maxD > 0.6) {
-          if (L.flush) { snowPathDown(L.d, L.x0, s, e, L.base); fillSnowDown(L.base, maxD); }
+          if (L.flush) { snowPathDown(L.d, L.x0, s, e, L.base); fillSnowDown(L.base, maxD); glazeCurrent(L.base, maxD, glazeLedge, true); }
           else {
             const xs = L.x0 + s * BIN, xe = L.x0 + (e + 1) * BIN;
             const wl = IS_MAC && xs <= L.x + BIN && L.x >= 0 ? L.x : null, wr = IS_MAC && xe >= L.x + L.w - BIN && L.x + L.w <= W ? L.x + L.w : null;
-            snowPath(L.d, L.x0, s, e, L.base, wl, wr); fillSnow(L.base, maxD);
+            snowPath(L.d, L.x0, s, e, L.base, wl, wr); fillSnow(L.base, maxD); glazeCurrent(L.base, maxD, glazeLedge, false);
           }
         }
       }
@@ -912,10 +1000,18 @@
     if (maxD < 0.6) return;
     snowPath(ground, 0, 0, ground.length - 1, H + 1);
     fillSnow(H, maxD);
+    if (glazeGround > 0.01) {      // icy glaze, except where the salt trucks have already been
+      ctx.save();
+      if (glazeClearX > 0) { ctx.beginPath(); ctx.rect(glazeClearX, 0, W - glazeClearX, H); ctx.clip(); }
+      snowPath(ground, 0, 0, ground.length - 1, H + 1);
+      glazeCurrent(H, maxD, glazeGround, false);
+      ctx.restore();
+    }
     for (const sp of sparkles) {
       const d = ground[sp.c];
       if (d < 6) continue;
-      const a = Math.max(0, Math.sin(t * sp.sp + sp.ph));
+      const glz = glazeGround > 0 && sp.c * BIN > glazeClearX ? glazeGround : 0;
+      const a = Math.min(1, Math.max(0, Math.sin(t * sp.sp * (1 + glz) + sp.ph)) * (1 + glz));
       if (a < 0.2) continue;
       const x = sp.c * BIN + 1, y = H - d * sp.off, r = 1.5 + a * 2.5;
       ctx.strokeStyle = `rgba(150,200,255,${a})`; ctx.lineWidth = 1;
@@ -971,7 +1067,9 @@
   function updateParade(dt) {
     const p = parade;
     p.lead += p.speed * dt; p.step += dt * 9; p.spin += (p.speed * dt) / 12;
-    if (Math.random() < dt * 3) {
+    if (p.convoy) {   // salt trucks scatter salt as they go
+      if (Math.random() < dt * 30) { const v = p.list[(Math.random() * p.list.length) | 0], x = p.lead - v.off - 30; if (x > 0 && x < W) fx.push({ k: 'spark', x, y: H - rand(8, 22), vx: rand(-160, -40), vy: -rand(20, 90), g: 500, life: 0, max: rand(0.3, 0.6), s: rand(1.4, 2.4), c: [235, 225, 210] }); }
+    } else if (Math.random() < dt * 3) {
       const v = p.list[(Math.random() * p.list.length) | 0], x = p.lead - v.off;
       if (x > 0 && x < W) for (let k = 0; k < 6; k++) fx.push({ k: 'confetti', x: x + rand(-40, 20), y: H - rand(60, 120), vx: rand(-60, 60), vy: -rand(80, 220), g: 380, drag: 1.1, life: 0, max: rand(2, 3.5), w: rand(5, 9), h: rand(3, 4), rot: rand(0, 6.28), vr: rand(-8, 8), flip: rand(0, 6.28), vf: rand(4, 10), c: [[212, 32, 47], [30, 170, 80], [255, 215, 0], [255, 255, 255]][k % 4] });
     }
@@ -989,7 +1087,7 @@
       else if (v.type === 'kid') A.drawKid(ctx, { x, gy: H, dir: 1, s: 1, alpha: 1, pal: v.pal, step: p.step, scoop: 0, load: 0 }, t);
       else A.drawPlow(ctx, args, t);
     }
-    if (A.drawParadeBanner) A.drawParadeBanner(ctx, p.lead + 30, H - 168, t);
+    if (A.drawParadeBanner && !p.convoy) A.drawParadeBanner(ctx, p.lead + 30, H - 168, t);
   }
 
   // ---------------- shake the mouse for a flurry (#156) ----------------
@@ -1026,9 +1124,16 @@
 
   // ---------------- corner frost creeps in while you're away (#164) ----------------
   let idleSec = 0;
-  const frost = { grow: 1 };
+  const frost = { grow: 1, close: 0, prepped: '' };
+  const FROST_CLOSE_SEC = 75;     // after the globe appears, the frost keeps closing in for this long, until it rings the globe
+  const FROST_CLOSE_MAX = 0.85;   // where it stops: clear of the globe's base and the "move your mouse" line
   const frostFullSec = () => clamp(Number(settings.globeMinutes) || 5, 1, 60) * 60;
   function updateFrost(dt) {
+    // the frost closing in on the snow globe: only while the globe is fully up, and it melts away with the globe
+    if (globeTarget && globeA > 0.95 && settings.cornerFrost !== false && !settings.paused) frost.close = Math.min(FROST_CLOSE_MAX, frost.close + dt * FROST_CLOSE_MAX / FROST_CLOSE_SEC);
+    else frost.close = Math.max(0, frost.close - dt * 1.2);
+    // build the full-window frost texture ahead of time, while you're away and before the globe shows
+    if (frost.grow > 1.45 && frost.prepped !== `${W}x${H}@${dpr}`) { frost.prepped = `${W}x${H}@${dpr}`; try { A.prepFrostFull(W, H, dpr); } catch (e) {} }
     if (settings.cornerFrost === false || settings.paused) { frost.grow += (1 - frost.grow) * Math.min(1, dt * 3); return; }
     // timed to the snow globe: starts at 15% of its delay and is fully grown the moment the globe appears
     const full = frostFullSec(), start = Math.max(20, full * 0.15);
@@ -1046,6 +1151,30 @@
 
   // ---------------- Winter Pass reward badge on the sign ----------------
   let passTag = null;
+  // a Snow Day: a candy-striped ribbon hangs under the sign with the time left
+  function drawSnowDayRibbon() {
+    if (!snowDayOn() || !signRect) return;
+    const left = Math.max(0, Math.ceil((snowDay.until - Date.now()) / 1000));
+    const label = `SNOW DAY!  \u00D72  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    ctx.save();
+    ctx.font = '900 11px -apple-system, "Segoe UI", Roboto, sans-serif';
+    const w = Math.max(signRect.w - 16, ctx.measureText(label).width + 26), h = 18;
+    const x = signRect.x + (signRect.w - w) / 2, y = signRect.y + signRect.h - 4 + Math.sin(t * 2.2) * 1.2;
+    // swallow-tail ends
+    ctx.fillStyle = '#9c1420';
+    for (const sx of [x - 9, x + w + 9]) { const d = sx < x ? 1 : -1; ctx.beginPath(); ctx.moveTo(sx, y + 3); ctx.lineTo(sx + d * 12, y + 3); ctx.lineTo(sx + d * 12, y + h + 3); ctx.lineTo(sx, y + h + 3); ctx.lineTo(sx + d * 5, y + h / 2 + 3); ctx.closePath(); ctx.fill(); }
+    ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1.5;
+    ctx.fillStyle = '#d4202f'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 3); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 3); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    for (let sx = x - h; sx < x + w + h; sx += 12) { ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + 6, y + h); ctx.lineTo(sx + 6 + h, y); ctx.lineTo(sx + h, y); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); ctx.setLineDash([]);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w / 2, y + h / 2 + 0.5);
+    ctx.restore();
+  }
   function drawPassTag() {
     const n = progress && progress.passReady;
     if (!n || !signRect) { passTag = null; return; }
@@ -1577,6 +1706,8 @@
     parade: 'SNOW DAY FM  \u2022  The Christmas Eve plow parade starts in one minute!  \u2022  Grab some cocoa!',
     'parade-now': 'SNOW DAY FM  \u2022  Live from the street: the plow parade is rolling by!',
     train: 'SNOW DAY FM  \u2022  All aboard! The holiday train is pulling in on the hour  \u2022  Choo choo!',
+    snowday: 'SNOW DAY FM  \u2022  Breaking news: schools are CLOSED! It\u2019s a SNOW DAY!  \u2022  Typing counts double for 10 minutes!',
+    ice: 'SNOW DAY FM  \u2022  Ice storm warning! Freezing rain in about a minute  \u2022  The salt trucks are on standby',
   };
   function startBulletin(b) {
     if (!b || !BULLETINS[b.kind]) return;
@@ -1676,6 +1807,7 @@
     if (hover === 'sign') signRect = drawOutlined((g) => A.drawSign(g, 24, H, signLines, false, t, progress, lift, loadout.sign), 6, H - lift - 26, A.SIGN.w + 40, lift + 26);
     else signRect = A.drawSign(ctx, 24, H, signLines, false, t, progress, lift, loadout.sign);
     drawPassTag();
+    drawSnowDayRibbon();
     presentRects = [];
     const n = Math.min(5, shownPresents);
     const gShown = Math.min(goldenCount, n);
@@ -1772,6 +1904,7 @@
     drawVehicles();
     if (parade) drawParade();
     drawTrain();
+    drawRain();
     if (settings.lights) A.drawLights(ctx, W, loadout.lights, t);
     if (sleigh) A.drawSleigh(ctx, sleigh.x, sleigh.y, 1, t, 1);
     drawRareFlake();
@@ -1780,7 +1913,7 @@
       if (primary) A.drawSnowGlobe(ctx, W, H, t, globeA);
       else { ctx.fillStyle = `rgba(4,8,20,${0.8 * globeA})`; ctx.fillRect(0, 0, W, H); }
       // the frosted corners frame the snow globe instead of hiding under its dimmed background
-      ctx.save(); ctx.globalAlpha = globeA; A.drawCornerFrame(ctx, W, H, loadout.sky || {}, t, settings.skyIntensity == null ? 1 : settings.skyIntensity, frost.grow); ctx.restore();
+      ctx.save(); ctx.globalAlpha = globeA; A.drawCornerFrame(ctx, W, H, loadout.sky || {}, t, settings.skyIntensity == null ? 1 : settings.skyIntensity, frost.grow, frost.close); ctx.restore();
     }
     emitParticles();
     drawTip();
@@ -1803,6 +1936,7 @@
       else if (mp.rects.mailbox && inRect(cursor, mp.rects.mailbox)) h = 'mp:mailbox';
       else if (mp.rects.avatars.some((r) => inRect(cursor, r))) h = 'mp:avatar';
       else if (passTag && inRect(cursor, passTag)) h = 'passtag';
+      else if (icicleAt(cursor)) h = 'icicle';
       else if (presentRects.some((r) => inRect(cursor, r))) h = 'present';
       else if (signRect && inRect(cursor, { x: signRect.x - 4, y: signRect.y - 6, w: signRect.w + 8, h: signRect.h + 10 })) h = 'sign';
     }
@@ -1836,6 +1970,7 @@
         else radioVolume(cursor.x < radioRects.vol.cx ? -1 : 1);
       } else radioClick(id);
     }
+    else if (hover === 'icicle') { const ic = icicleAt(cursor); if (ic) crackIcicle(ic); updateHover(); }
     else if (hover === 'passtag') bridge.send('open-hub', 'pass');
     else if (hover === 'present') bridge.send('open-hub', 'presents');
     else if (hover === 'sign') bridge.send('open-hub', 'home');
@@ -1905,6 +2040,7 @@
     if (d.cocoa != null) cocoa = !!d.cocoa;
     if (d.radio) radio = d.radio;
     if (typeof d.letters === 'number') mp.letters = d.letters;
+    if (d.snowDay) beginSnowDay(d.snowDay);
     if (d.tipsSeen) tipsSeen = { ...d.tipsSeen };
     setTimeout(() => bridge.send('diag', { renderer: P.kind }), 500);
     resize();
@@ -1920,7 +2056,7 @@
   });
   bridge.on('bounds', (b) => { origin = { x: b.x, y: b.y }; setTimeout(resize, 50); });
   bridge.on('windows', (w) => { activeId = w.active; rebuildLedges(w.list); });
-  bridge.on('settings', (s) => { settings = { ...settings, ...s }; soundPrefs(); if (settings.focus) { storm = null; tipNow = null; tipQueue = []; } });
+  bridge.on('settings', (s) => { settings = { ...settings, ...s }; soundPrefs(); if (settings.focus) { storm = null; ice = null; rain = []; tipNow = null; tipQueue = []; } });
   bridge.on('radio', (r) => { if (r) radio = r; });
   bridge.on('bulletin', startBulletin);
   bridge.on('parade', startParade);
@@ -1929,6 +2065,18 @@
   bridge.on('command', command);
   bridge.on('cursor', (c) => { cursor = c; });
   bridge.on('storm', (s) => { storm = { elapsed: 0, duration: s.duration || 180 }; windTimer = 0; });
+  function beginSnowDay(until) {
+    const was = snowDayOn();
+    snowDay = until > Date.now() ? { until } : null;
+    if (snowDay && !was) for (let i = 0; i < 40; i++) { const f = newFlake(true); flakes.push(f); }    // a flurry of fat flakes to kick it off
+  }
+  bridge.on('snowday', (d) => beginSnowDay((d && d.until) || 0));
+  function beginIce(duration) {
+    ice = { elapsed: 0, duration: duration || 150 }; glazeClearX = -1; groundThaw = false;
+    // freezing rain makes every icicle longer (the big ones get heavy and snap off)
+    for (const L of ledgeArr) for (const ic of L.icicles) { ic.max = Math.min(58, Math.max(ic.max * rand(1.5, 2.3), ic.max + 10)); ic.w = clamp(2.2 + ic.max * 0.15, 2.5, 10); ic.hold = rand(6, 20); }
+  }
+  bridge.on('icestorm', (d) => beginIce((d && d.duration) || 150));
   bridge.on('celebrate', celebrate);
   bridge.on('sign', (lines) => { signLines = lines; });
   bridge.on('presents', (c) => {
@@ -1965,7 +2113,9 @@
     rebuildLedges, command, celebrate, update, draw, emitParticles,
     setSettings: (s) => Object.assign(settings, s), setActive: (id) => { activeId = id; },
     mp: (d) => onMp(d), mpState: () => ({ show: mp.show && { type: mp.show.type, step: mp.show.step, truck: mp.show.truck && { x: mp.show.truck.x, dir: mp.show.truck.dir }, plane: mp.show.plane && mp.show.plane.x != null ? { x: mp.show.plane.x, y: mp.show.plane.y, s: mp.show.plane.s, dir: mp.show.plane.dir } : null }, queue: mp.queue.length, mail: mp.mail, letters: mp.letters, out: mp.out, flag: mp.flag, balls: mp.balls.length, splats: mp.splats.length, toasts: mp.toasts.length, rects: mp.rects }), startGround: () => startGroundVehicle(), groundVeh: () => groundVeh, startTrainNow: (d) => startTrain(d), trainNow: () => !!train, pendingTrain: () => !!pendingTrain,
-    rareFlake: () => { spawnRareFlake(); return rareFlake; }, rareFlakeState: () => rareFlake, setIdle: (n) => { idleSec = n; }, frost: () => frost.grow, passTag: () => passTag, setProgress: (p) => { progress = p; },
+    rareFlake: () => { spawnRareFlake(); return rareFlake; }, rareFlakeState: () => rareFlake, setIdle: (n) => { idleSec = n; }, frost: () => frost.grow, frostClose: (v) => { if (v != null) frost.close = v; return frost.close; }, passTag: () => passTag, setProgress: (p) => { progress = p; },
+    snowDay: (ms) => beginSnowDay(Date.now() + (ms || 600000)), iceStorm: (d) => beginIce(d || 150), iceState: () => ({ ice: !!ice, level: iceLevel(), glazeGround, glazeLedge, glazeClearX, rain: rain.length, convoy: !!(parade && parade.convoy), icicles: ledgeArr.reduce((n, L) => n + L.icicles.length, 0) }), crackAt: (p) => { const h = icicleAt(p); if (h) crackIcicle(h); return !!h; }, icicleSpot: () => { for (const L of ledgeArr) for (const ic of L.icicles) if (L.vis[ic.c] && ic.len >= 6) return { x: L.x0 + ic.c * BIN + BIN / 2, y: iceTop(L, ic.c) + ic.len / 2 }; return null; },
+    fillLedges: (v) => { for (const L of ledgeArr) for (let c = 0; c < L.n; c++) if (L.vis[c]) L.d[c] = v * (0.8 + 0.4 * Math.random()); },
     setCursor: (c) => { cursor = c; }, storm: (d) => { storm = { elapsed: 0, duration: d }; }, targetFlakes: () => targetFlakes(), plowCount: () => stats.plows, fillGround: (v) => { for (let c = 0; c < ground.length; c++) ground[c] = v; }, groundVehNow: () => !!groundVeh,
     setPrimary: (p) => { primary = p; }, setPresents: (n) => { presentCount = n; shownPresents = n; },
     drop: (golden) => { drops.push({ slot: slotFor(golden), x0: 24 + 8 + slotFor(golden) * 29, x: 0, y: -60, t: 0, golden, counts: { n: presentCount + (golden ? 0 : 1), g: goldenCount + (golden ? 1 : 0) } }); },

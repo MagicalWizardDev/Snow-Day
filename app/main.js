@@ -45,7 +45,7 @@ function run() {
   let keyCounter = null;
   let stopTracker = () => {};
   const startedAt = Date.now();
-  let lastStormAt = 0;
+  let lastStormAt = 0, lastIceAt = 0, lastSnowDayAt = 0, snowDayUntil = 0, iceCracks = 0;
   let lastScheduled = '';
   let lastSleighAt = 0;
   let globeOn = false;
@@ -161,7 +161,7 @@ function run() {
   function initPayload(o) {
     return {
       bounds: o.bounds, primary: o.primary, settings, loadout: loadoutNow(),
-      windows: latestWindows, sign: signLines(), presents: presentCounts(), progress: progressInfo(), globe: globeOn, cocoa: cocoaOn, radio: radioState, letters: unreadLetters(), tipsSeen: store.get().tipsSeen || {},
+      windows: latestWindows, sign: signLines(), presents: presentCounts(), progress: progressInfo(), globe: globeOn, cocoa: cocoaOn, radio: radioState, letters: unreadLetters(), snowDay: snowDayUntil, tipsSeen: store.get().tipsSeen || {},
     };
   }
   function createOverlay(d, primaryId) {
@@ -390,11 +390,12 @@ function run() {
       toPrimary('cocoa', true);
       notify('Time for a hot cocoa break?');
     }
-    passLevelsUp(store.addPassKeys(n));
+    const boost = snowDayOn() ? 2 : 1;     // a Snow Day announcement: typing counts double toward crowbars and the pass
+    passLevelsUp(store.addPassKeys(n * boost));
     quest('keys', n);
     const hr = new Date().getHours();
     if (hr === 3) flag('nightOwl');
-    const earned = store.addKeys(n);
+    const earned = store.addKeys(n) + (boost > 1 ? store.addBonus(n * (boost - 1)) : 0);
     if (earned > 0) {
       notify(earned > 1 ? `+${earned} Candy Cane Crowbars!` : '+1 Candy Cane Crowbar!');
       buildMenu();
@@ -562,8 +563,57 @@ function run() {
       bulletin('storm', () => { broadcast('storm', { duration }); store.logEvent('storm', 'A snowstorm blew through'); pushHub(); });
       store.countStorm();
       checkAch();
+      // after a big blizzard, schools might just close...
+      if (Math.random() < 0.35) setTimeout(() => startSnowDay(), (duration + 40) * 1000 + BULLETIN_LEAD_MS);
     }
   }
+
+  // ---------- Snow Day announcement (3.1): school's out, typing counts double for 10 minutes ----------
+  const SNOW_DAY_MS = 10 * 60 * 1000;
+  function snowDayOn() { return Date.now() < snowDayUntil; }
+  function startSnowDay() {
+    if (snowDayOn() || settings.hidden || settings.paused || settings.focus) return;
+    lastSnowDayAt = Date.now();
+    bulletin('snowday', () => {
+      snowDayUntil = Date.now() + SNOW_DAY_MS;
+      broadcast('snowday', { until: snowDayUntil, ms: SNOW_DAY_MS });
+      notify('It\u2019s a SNOW DAY! Typing counts double for 10 minutes', 'snowday');
+      flag('snowDay');
+      sendProgress(true); pushHub();
+      setTimeout(() => { if (!snowDayOn()) { broadcast('snowday', { until: 0 }); store.logEvent('snowday', 'The Snow Day is over. Back to it!'); pushHub(); } }, SNOW_DAY_MS + 500);
+    });
+  }
+  function maybeSnowDay() {
+    if (settings.hidden || settings.paused || settings.focus || snowDayOn()) return;
+    const now = Date.now();
+    if (now - startedAt < 20 * 60 * 1000) return;               // never in the first 20 minutes
+    if (now - lastSnowDayAt < 3 * 60 * 60 * 1000) return;       // at most one every 3 hours
+    if (Math.random() < 1 / 360) startSnowDay();                // ~once every 6 hours of use
+  }
+
+  // ---------- ice storm (3.1): freezing rain glazes the snow, icicles shoot down, the salt trucks come out ----------
+  function startIceStorm() {
+    lastIceAt = Date.now(); iceCracks = 0;
+    const duration = 120 + Math.round(Math.random() * 60);     // 2-3 minutes
+    bulletin('ice', () => { broadcast('icestorm', { duration }); store.logEvent('storm', 'An ice storm glazed everything'); flag('iceStorm'); pushHub(); });
+  }
+  function maybeIceStorm() {
+    if (!settings.storms || settings.hidden || settings.paused || settings.focus) return;
+    const now = Date.now();
+    if (now - startedAt < 30 * 60 * 1000) return;
+    if (now - lastIceAt < 4 * 60 * 60 * 1000 || now - lastStormAt < 60 * 60 * 1000) return;   // never right after a blizzard
+    if (Math.random() < 1 / 600) startIceStorm();               // ~once every 10 hours of use
+  }
+  global.__snowDev = { startSnowDay, startIceStorm, keys: (n) => onKeys(n) };   // used by the test harness only
+  // cracking an icicle off during an ice storm: a little crowbar progress (up to 12 per storm)
+  ipcMain.on('icicle-crack', () => {
+    if (Date.now() - lastIceAt > 10 * 60 * 1000 || iceCracks >= 12) return;
+    iceCracks += 1;
+    if (iceCracks >= 5) flag('iceBreaker');
+    const got = store.addBonus(25);
+    if (got > 0) notify('+1 Candy Cane Crowbar!');
+    sendProgress(true);
+  });
   function checkSchedule() {
     { const d = new Date(); if (d.getMonth() === 11 && d.getDate() === 25 && d.getHours() === 0) flag('silentNight'); }
     const times = Array.isArray(settings.plowTimes) ? settings.plowTimes : [];
@@ -619,6 +669,7 @@ function run() {
       quests: store.quests(settings),
       unseen: hide(store.get().unseen || []),
       letters: letterList(),
+      snowDayUntil,
       events: (store.get().events || []).slice(-50),
       eventsReadAt: store.get().eventsReadAt || 0,
       net: net ? netState() : null,
@@ -1060,6 +1111,8 @@ function run() {
     rotateShuffle(true);
     checkAch();
     setInterval(maybeStorm, 60000);
+    setInterval(maybeSnowDay, 60000);
+    setInterval(maybeIceStorm, 60000);
     setInterval(checkParade, 60000);
     setInterval(checkTrain, 15000);
     setTimeout(checkParade, 15000);
